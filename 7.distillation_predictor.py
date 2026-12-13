@@ -321,8 +321,13 @@ class LoginWindow:
             return
 
         if username in self.users and self.users[username] == password:
-            self.root.destroy()
-            start_main_window()
+            for widget in self.root.winfo_children():
+                widget.destroy()
+            try:
+                DistillationPredictorApp(self.root)
+                self.root.lift()
+            except Exception as e:
+                messagebox.showerror('错误', f'主界面启动失败：{e}')
         else:
             messagebox.showerror('登录失败', '用户名或密码错误！')
 
