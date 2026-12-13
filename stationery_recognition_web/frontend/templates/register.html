@@ -2,23 +2,45 @@
 {% block title %}注册 · 文具图像识别{% endblock %}
 {% block content %}
 <div class="auth-wrap">
-  <div class="auth-card">
-    <div class="auth-logo">✏️</div>
-    <h2>创建账号</h2>
-    <p class="sub">注册后即可上传图片、查看识别历史</p>
-    <form method="post">
-      <label>用户名
-        <input type="text" name="username" required minlength="3" placeholder="至少 3 个字符">
-      </label>
-      <label>密码
-        <input type="password" name="password" required minlength="4" placeholder="至少 4 个字符">
-      </label>
-      <label>确认密码
-        <input type="password" name="confirm" required minlength="4" placeholder="再输入一次密码">
-      </label>
-      <button class="btn primary block" type="submit">注 册</button>
-    </form>
-    <p class="switch">已有账号？<a href="{{ url_for('login') }}">去登录</a></p>
+  <div class="auth-split">
+    <aside class="auth-side">
+      <div class="kicker">STATIONERY AI</div>
+      <h1>创建账号，<br>开始识别文具</h1>
+      <p>注册后即可上传图片、查看识别历史、<br>提交反馈，并体验三种模型对比。</p>
+
+      <div class="emoji-row">
+        <span title="订书机">🖇️</span>
+        <span title="笔">🖊️</span>
+        <span title="本子">📒</span>
+        <span title="尺子">📏</span>
+        <span title="橡皮">🧼</span>
+        <span title="杯子">☕</span>
+      </div>
+
+      <ul>
+        <li>✅ 免费注册，立即使用</li>
+        <li>✅ 识别记录自动保存</li>
+        <li>✅ 支持上传与摄像头</li>
+      </ul>
+    </aside>
+
+    <div class="auth-form-area">
+      <h2>创建账号</h2>
+      <p class="sub">注册后即可开始识别文具</p>
+      <form method="post">
+        <label>用户名
+          <input type="text" name="username" required minlength="3" placeholder="至少 3 个字符">
+        </label>
+        <label>密码
+          <input type="password" name="password" required minlength="4" placeholder="至少 4 个字符">
+        </label>
+        <label>确认密码
+          <input type="password" name="confirm" required minlength="4" placeholder="再输入一次密码">
+        </label>
+        <button class="btn primary block" type="submit">注 册</button>
+      </form>
+      <p class="switch">已有账号？<a href="{{ url_for('login') }}">去登录</a></p>
+    </div>
   </div>
 </div>
 {% endblock %}

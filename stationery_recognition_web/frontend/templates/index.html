@@ -1,9 +1,20 @@
 {% extends 'base.html' %}
 {% block title %}识别 · 文具图像识别{% endblock %}
 {% block content %}
-<div class="page-head">
-  <h2>文具识别</h2>
-  <div class="chips">
+<section class="hero">
+  <h1>文具图像识别</h1>
+  <p>上传一张图片或打开摄像头，系统会自动判断它属于哪类文具，并给出置信度与概率分布。</p>
+
+  <div class="cat-grid">
+    <div class="cat"><span class="emoji">🖇️</span><b>订书机</b></div>
+    <div class="cat"><span class="emoji">🖊️</span><b>笔</b></div>
+    <div class="cat"><span class="emoji">📒</span><b>本子</b></div>
+    <div class="cat"><span class="emoji">📏</span><b>尺子</b></div>
+    <div class="cat"><span class="emoji">🧼</span><b>橡皮</b></div>
+    <div class="cat"><span class="emoji">☕</span><b>杯子</b></div>
+  </div>
+
+  <div class="chips" style="margin-top:16px">
     {% if model_info.teacher %}
       <span class="chip">教师模型 {{ '%.2f' % (model_info.teacher.accuracy * 100) if model_info.teacher.accuracy else '?' }}%</span>
     {% endif %}
@@ -12,7 +23,7 @@
     {% endif %}
     <span class="chip">CPU 推理</span>
   </div>
-</div>
+</section>
 
 <div class="grid-2">
   <section class="card">
