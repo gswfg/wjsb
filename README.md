@@ -1,7 +1,16 @@
 # 文具图像分类系统（stationery_recognition）
 
 基于 PyTorch 的文具图像分类项目：爬虫采集 → 清洗划分 → CNN 训练 → 知识蒸馏 →
-桌面界面 / 摄像头识别 / 教师-学生-集成预测 / Web 端（用户 + 管理员）。
+桌面界面 / 摄像头识别 / Web 端（用户 + 管理员）。
+
+项目提供**两套模型**，可随时切换对比：
+
+| 模型 | 输入 | 测试集准确率 |
+|---|---|---|
+| 四层 CNN（教师） | 128×128 | 55.08% |
+| 四层 CNN（学生，蒸馏） | 128×128 | 57.67% |
+| ResNet18（教师，迁移学习） | 224×224 | **89.63%** |
+| 三模型加权集成 | — | 89.42% |
 
 ## 分类类别
 
@@ -13,15 +22,19 @@
 wj_recognition/
 ├── 1.data_download.py            # 百度图片爬虫（多页）
 ├── 2.split_data.py               # 数据清洗 + 8:2 划分
-├── 3.train_cnn.py                # 教师模型训练
-├── 4.classifier_ui.py            # 桌面版：本地图片
-├── 5.classifier_camera_ui.py     # 桌面版：摄像头 + 拍照
-├── 6.distillation_cnn.py         # 知识蒸馏
-├── 7.distillation_predictor.py   # 教师/学生/集成预测
+├── 3.train_cnn.py                # 四层 CNN 教师模型
+├── 3.train_resnet18.py           # ResNet18 迁移学习（第二套）
+├── 4.classifier_ui.py            # 桌面版：本地图片（可切模型）
+├── 5.classifier_camera_ui.py     # 桌面版：摄像头 + 拍照（可切模型）
+├── 6.distillation_cnn.py         # 四层 CNN 知识蒸馏
+├── 7.distillation_predictor.py   # 四种模式预测（CNN/学生/ResNet/集成）
 ├── single_data_download.py       # 单类别爬虫
 ├── user_info.txt                 # 桌面端账号
 ├── 拓展.txt
-├── models/                       # 教师模型 / 学生模型
+├── models/
+│   ├── stationery_classification_model.pth   # 四层 CNN 教师
+│   ├── distilled_stationery_model.pth        # 四层 CNN 学生
+│   └── resnet18_stationery_model.pth         # ResNet18
 ├── images/                       # 演示图片
 ├── stationery_recognition_web/   # Web 版
 │   ├── backend/                  # Flask 后端（app.py / db.py / predictor.py）
@@ -41,11 +54,14 @@ pip install numpy pillow opencv-python requests matplotlib tqdm flask
 ## 运行流程
 
 ```powershell
-python 1.data_download.py      # 采集图片（已有数据可跳过）
-python 2.split_data.py         # 清洗并划分训练/测试集
-python 3.train_cnn.py          # 训练教师模型
-python 6.distillation_cnn.py   # 蒸馏学生模型
-python 4.classifier_ui.py      # 桌面界面
+python 1.data_download.py        # 采集图片（已有数据可跳过）
+python 2.split_data.py           # 清洗并划分训练/测试集
+
+python 3.train_cnn.py            # 训练四层 CNN（约 7 分钟）
+python 6.distillation_cnn.py     # 蒸馏四层 CNN 学生（约 17 分钟）
+python 3.train_resnet18.py       # 训练 ResNet18（约 6 分钟）
+
+python 4.classifier_ui.py        # 桌面界面（下拉切换两套模型）
 python 5.classifier_camera_ui.py
 python 7.distillation_predictor.py
 ```
@@ -68,31 +84,22 @@ cd stationery_recognition_web\backend
 ### 用户端功能
 
 - 注册 / 登录 / 退出
-- 拖拽上传图片、本地选择、摄像头拍照
-- 三种预测模式：教师模型 / 学生模型 / 集成模型
-- 识别结果：类别、置信度、Top-3 概率条
+- 拖拽上传、本地选图、摄像头拍照
+- 四种预测模式：四层 CNN / CNN 学生 / ResNet18 / 三模型集成
+- 结果：类别、置信度、Top-3 概率条
 - 识别历史：缩略图、分页、删除、类别统计
-- 个人中心：修改密码、识别统计、反馈记录
+- 个人中心：修改密码、识别统计、我的反馈
 - 意见反馈
 
 ### 管理员端功能
 
 - 数据看板：用户数、识别总数、今日识别、待处理反馈、类别分布、最近记录
 - 用户管理：搜索、启用/禁用、重置密码、删除
-- 识别记录：按类别筛选、分页、导出 CSV
-- 模型管理：查看教师/学生模型信息、设置默认预测模式、上传新模型（自动热加载）
-- 反馈管理：查看、标记已处理
-- 操作日志：登录、预测、管理操作留痕
+- 识别记录：筛选、分页、导出 CSV
+- 模型管理：查看三套模型信息、设置默认模式、上传新模型（自动热加载）
+- 反馈管理、操作日志
 
 ## 数据说明
 
 原始图片与划分后的数据体积较大，未纳入 Git 仓库。
 运行 `1.data_download.py` 与 `2.split_data.py` 可重新生成。
-
-## 模型指标（测试集 463 张）
-
-| 模型 | 准确率 |
-|---|---|
-| 教师模型（四层 CNN） | 54.64% |
-| 学生模型（蒸馏） | 57.67% |
-| 集成模型 | 55.08% |

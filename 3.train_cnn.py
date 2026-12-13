@@ -1,140 +1,113 @@
+
+
 import os
-import time
-import numpy as np
+import datetime
+
 import torch
 import torch.nn as nn
 import torch.optim as optim
-from torch.utils.data import DataLoader, Dataset
-from torchvision import transforms
-from torchvision.datasets import ImageFolder
-from PIL import Image, UnidentifiedImageError
+from torch.utils.data import Dataset, DataLoader
+from torchvision import datasets, transforms
+from PIL import Image
 from tqdm import tqdm
+import matplotlib
+matplotlib.use("Agg")          # 老师代码：不弹窗，只把图保存到文件
 import matplotlib.pyplot as plt
 
-# 设置 matplotlib 支持中文
-plt.rcParams['font.sans-serif'] = ['SimHei']
-plt.rcParams['axes.unicode_minus'] = False
-# 无 GUI 环境下只保存图片，不弹窗
-plt.switch_backend('Agg')
+# 曲线图中文标题
+plt.rcParams["font.sans-serif"] = ["SimHei", "Microsoft YaHei", "Arial Unicode MS"]
+plt.rcParams["axes.unicode_minus"] = False
+
+# ==================== 1. 基本配置 ====================
+DATA_DIR = "./stationery_images_split"
+MODEL_DIR = "./models"
+MODEL_NAME = "stationery_classification_model.pth"
+
+IMG_SIZE = 128                 # 老师代码固定 128×128
+BATCH_SIZE = 32
+EPOCHS = 20                    # 老师代码 20 个 epoch
+LEARNING_RATE = 0.001          # 老师代码 Adam lr=0.001
+NUM_WORKERS = 0                # Windows 下必须为 0
+
+DEVICE = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+
+# ==================== 2. 数据预处理（老师代码：train 增强、test 只缩放） ====================
+train_transform = transforms.Compose([
+    transforms.Resize((IMG_SIZE, IMG_SIZE)),
+    transforms.RandomRotation(20),
+    transforms.RandomHorizontalFlip(p=0.5),
+    transforms.RandomResizedCrop(IMG_SIZE, scale=(0.8, 1.0)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+])
+
+val_transform = transforms.Compose([
+    transforms.Resize((IMG_SIZE, IMG_SIZE)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
+])
 
 
-# ==================== 1. 自定义工具函数 ====================
+# ==================== 3. 图片加载容错（老师代码的三层防护） ====================
 def custom_image_loader(path):
-    """按二进制流读取图片并强制转 RGB，打不开返回 None"""
+    """自定义加载器：强制转 RGB，打不开就返回 None"""
     try:
-        with open(path, 'rb') as f:
+        with open(path, "rb") as f:
             img = Image.open(f)
-            img = img.convert('RGB')
+            img = img.convert("RGB")     # 灰度图 / RGBA 统一成 3 通道
             return img
-    except (OSError, ValueError, UnidentifiedImageError) as e:
-        print(f'跳过损坏/无效图片：{path}（{e}）')
+    except (OSError, ValueError, SyntaxError) as e:
+        print(f"跳过损坏/无效图片：{path}（{e}）")
         return None
 
 
-def custom_is_valid_file(path):
-    """检查图片文件是否完整可用"""
-    try:
-        with Image.open(path) as img:
-            img.verify()
-        return True
-    except Exception:
-        return False
-
-
 class FilteredDataset(Dataset):
-    """过滤掉无效图片后的数据集"""
+    """过滤掉加载失败（None）的样本后包装成的数据集"""
 
-    def __init__(self, samples, classes, transform, img_size):
+    def __init__(self, samples, targets, transform=None):
         self.samples = samples
-        self.classes = classes
+        self.targets = targets
         self.transform = transform
-        self.img_size = img_size
 
     def __len__(self):
         return len(self.samples)
 
     def __getitem__(self, index):
-        path, target = self.samples[index]
-        image = custom_image_loader(path)
-        if image is None:
-            image = Image.new('RGB', self.img_size, (0, 0, 0))
+        image = self.samples[index]
+        label = self.targets[index]
         if self.transform is not None:
             image = self.transform(image)
-        return image, target
+        return image, label
 
 
-def load_dataset(root_dir, transform, img_size=(128, 128)):
-    """用 ImageFolder 读取数据，再用两个自定义函数过滤坏图"""
-    dataset = ImageFolder(
+def build_dataset(root_dir, transform):
+    """用 DatasetFolder 读目录，再过滤掉损坏图片"""
+    raw_dataset = datasets.DatasetFolder(
         root=root_dir,
-        transform=transform,
         loader=custom_image_loader,
-        is_valid_file=custom_is_valid_file
+        extensions=("jpg", "jpeg", "png", "bmp"),
+        transform=None
     )
 
-    valid_samples = [(path, target) for path, target in dataset.samples
-                     if custom_is_valid_file(path)]
-    print(f'{root_dir}：有效样本 {len(valid_samples)} / {len(dataset.samples)}')
+    samples = []
+    targets = []
+    for idx in range(len(raw_dataset)):
+        sample, target = raw_dataset[idx]
+        if sample is not None:
+            samples.append(sample)
+            targets.append(target)
 
-    return FilteredDataset(valid_samples, dataset.classes, transform, img_size)
-
-
-# ==================== 2. 数据预处理 ====================
-def get_data_loaders(split_data_dir, img_size=(128, 128), batch_size=32):
-    """
-    加载已划分好的训练/测试集
-    :param split_data_dir: 划分后的根目录（./stationery_images_split）
-    """
-    # 训练集数据增强
-    train_transform = transforms.Compose([
-        transforms.Resize(img_size),
-        transforms.RandomRotation(20),
-        transforms.RandomHorizontalFlip(p=0.5),
-        transforms.RandomResizedCrop(img_size, scale=(0.8, 1.0)),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406],
-                             std=[0.229, 0.224, 0.225])
-    ])
-
-    # 测试集仅做基础预处理
-    val_transform = transforms.Compose([
-        transforms.Resize(img_size),
-        transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406],
-                             std=[0.229, 0.224, 0.225])
-    ])
-
-    train_dir = os.path.join(split_data_dir, 'train')
-    test_dir = os.path.join(split_data_dir, 'test')
-
-    train_dataset = load_dataset(train_dir, train_transform, img_size)
-    val_dataset = load_dataset(test_dir, val_transform, img_size)
-
-    class_names = train_dataset.classes
-
-    train_loader = DataLoader(
-        train_dataset,
-        batch_size=batch_size,
-        shuffle=True,
-        drop_last=True,
-        num_workers=0,
-        pin_memory=True
-    )
-
-    val_loader = DataLoader(
-        val_dataset,
-        batch_size=batch_size,
-        shuffle=False,
-        num_workers=0,
-        pin_memory=True
-    )
-
-    return train_loader, val_loader, class_names
+    print(f"{root_dir}：有效样本 {len(samples)} / {len(raw_dataset)}")
+    return FilteredDataset(samples, targets, transform=transform), raw_dataset.classes
 
 
-# ==================== 3. CNN 模型定义 ====================
+# ==================== 4. CNN 模型（老师代码结构，只是改名 StationeryCNN） ====================
 class StationeryCNN(nn.Module):
-    """四层卷积 + 两层全连接，输入 128×128，输出文具类别"""
+    """
+    输入 [3, 128, 128]
+    Conv(3→32) → Conv(32→64) → Conv(64→128) → Conv(128→128)，每次后接 ReLU + MaxPool(2)
+    Flatten → 128×8×8 = 8192 → Dropout(0.5) → Linear(8192→256) → ReLU → Dropout(0.5) → Linear(256→类别数)
+    """
 
     def __init__(self, num_classes=6):
         super(StationeryCNN, self).__init__()
@@ -142,190 +115,152 @@ class StationeryCNN(nn.Module):
         self.features = nn.Sequential(
             nn.Conv2d(3, 32, kernel_size=3, padding=1),
             nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),  # 128->64
+            nn.MaxPool2d(2),
 
             nn.Conv2d(32, 64, kernel_size=3, padding=1),
             nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),  # 64->32
+            nn.MaxPool2d(2),
 
             nn.Conv2d(64, 128, kernel_size=3, padding=1),
             nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),  # 32->16
+            nn.MaxPool2d(2),
 
             nn.Conv2d(128, 128, kernel_size=3, padding=1),
             nn.ReLU(inplace=True),
-            nn.MaxPool2d(kernel_size=2, stride=2),  # 16->8
+            nn.MaxPool2d(2),
         )
 
         self.classifier = nn.Sequential(
+            nn.Flatten(),
             nn.Dropout(0.5),
             nn.Linear(128 * 8 * 8, 256),
             nn.ReLU(inplace=True),
             nn.Dropout(0.5),
-            nn.Linear(256, num_classes)
+            nn.Linear(256, num_classes),
         )
 
     def forward(self, x):
         x = self.features(x)
-        x = torch.flatten(x, 1)
         x = self.classifier(x)
         return x
 
 
-# ==================== 4. 模型训练与评估 ====================
-def train_model(model, train_loader, val_loader, criterion,
-                optimizer, device, epochs=20):
-    """训练模型并记录历史"""
-    history = {
-        'train_loss': [],
-        'train_acc': [],
-        'val_loss': [],
-        'val_acc': []
-    }
+# ==================== 5. 训练 / 评估 ====================
+def train_one_epoch(model, train_loader, criterion, optimizer, epoch, epochs):
+    model.train()
+    running_loss = 0.0
+    correct = 0
+    total = 0
 
-    model.to(device)
+    pbar = tqdm(train_loader, desc=f"Epoch {epoch}/{epochs} [Train]", ncols=100)
+    for images, labels in pbar:
+        images, labels = images.to(DEVICE), labels.to(DEVICE)
 
-    for epoch in range(epochs):
-        # ---------- 训练阶段 ----------
-        model.train()
-        train_loss = 0.0
-        train_correct = 0
-        train_total = 0
+        outputs = model(images)
+        loss = criterion(outputs, labels)
 
-        train_bar = tqdm(train_loader, desc=f'Epoch {epoch + 1}/{epochs} [Train]')
-        for images, labels in train_bar:
-            if images.shape[1] != 3:
-                print(f"\n跳过异常批次，通道数={images.shape[1]}")
-                continue
+        optimizer.zero_grad()      # 1. 清空上批梯度
+        loss.backward()            # 2. 反向传播求梯度
+        optimizer.step()           # 3. 更新参数
 
-            images, labels = images.to(device), labels.to(device)
+        running_loss += loss.item() * images.size(0)
+        _, predicted = torch.max(outputs, 1)
+        correct += (predicted == labels).sum().item()
+        total += labels.size(0)
 
-            optimizer.zero_grad()
+        pbar.set_postfix(loss=f"{running_loss / total:.4f}", acc=f"{correct / total:.4f}")
+
+    return running_loss / total, correct / total
+
+
+def evaluate(model, val_loader, criterion):
+    model.eval()
+    running_loss = 0.0
+    correct = 0
+    total = 0
+
+    with torch.no_grad():
+        for images, labels in val_loader:
+            images, labels = images.to(DEVICE), labels.to(DEVICE)
+
             outputs = model(images)
             loss = criterion(outputs, labels)
-            loss.backward()
-            optimizer.step()
 
-            train_loss += loss.item() * images.size(0)
+            running_loss += loss.item() * images.size(0)
             _, predicted = torch.max(outputs, 1)
-            train_total += labels.size(0)
-            train_correct += (predicted == labels).sum().item()
+            correct += (predicted == labels).sum().item()
+            total += labels.size(0)
 
-            train_bar.set_postfix(
-                loss=round(train_loss / train_total, 4),
-                acc=round(train_correct / train_total, 4)
-            )
+    return running_loss / total, correct / total
 
-        avg_train_loss = train_loss / train_total if train_total > 0 else 0
-        avg_train_acc = train_correct / train_total if train_total > 0 else 0
-        history['train_loss'].append(avg_train_loss)
-        history['train_acc'].append(avg_train_acc)
 
-        # ---------- 验证阶段 ----------
-        model.eval()
-        val_loss = 0.0
-        val_correct = 0
-        val_total = 0
-
-        with torch.no_grad():
-            val_bar = tqdm(val_loader, desc=f'Epoch {epoch + 1}/{epochs} [Val]')
-            for images, labels in val_bar:
-                images, labels = images.to(device), labels.to(device)
-
-                outputs = model(images)
-                loss = criterion(outputs, labels)
-
-                val_loss += loss.item() * images.size(0)
-                _, predicted = torch.max(outputs, 1)
-                val_total += labels.size(0)
-                val_correct += (predicted == labels).sum().item()
-
-                val_bar.set_postfix(
-                    loss=round(loss.item(), 4),
-                    acc=round(val_correct / val_total, 4)
-                )
-
-        avg_val_loss = val_loss / val_total if val_total > 0 else 0
-        avg_val_acc = val_correct / val_total if val_total > 0 else 0
-        history['val_loss'].append(avg_val_loss)
-        history['val_acc'].append(avg_val_acc)
-
-        print(f'\nEpoch {epoch + 1:02d} 总结：')
-        print(f'训练损失：{avg_train_loss:.4f} | 训练准确率：{avg_train_acc:.4f}')
-        print(f'验证损失：{avg_val_loss:.4f} | 验证准确率：{avg_val_acc:.4f}')
-
-    # 可视化训练历史
+# ==================== 6. 可视化 ====================
+def plot_training_history(history, save_path="training_history.png"):
+    """左图准确率曲线、右图损失曲线，保存到文件"""
     try:
-        save_path = 'training_history.png'
-        plot_history(history, save_path)
-        print(f'\n训练历史图表已保存为{save_path}')
-    except Exception as e:
-        print(f'\n可视化图表生成失败：{str(e)}')
+        epochs = range(1, len(history["train_loss"]) + 1)
 
-    # 打印训练历史数据
-    print('\n训练历史数据：')
-    print('Epoch | 训练损失 | 训练准确率 | 测试损失 | 测试准确率')
-    print('-' * 50)
+        fig, axes = plt.subplots(1, 2, figsize=(14, 5))
 
-    for i in range(len(history['train_loss'])):
-        print(
-            f'{i + 1:5d} | {history["train_loss"][i]:.4f} | '
-            f'{history["train_acc"][i]:.4f} | '
-            f'{history["val_loss"][i]:.4f} | '
-            f'{history["val_acc"][i]:.4f}'
-        )
+        axes[0].plot(epochs, history["train_acc"], "b-o", label="训练准确率")
+        axes[0].plot(epochs, history["test_acc"], "r-s", label="测试准确率")
+        axes[0].set_title("准确率曲线")
+        axes[0].set_xlabel("Epoch")
+        axes[0].set_ylabel("Accuracy")
+        axes[0].legend()
+        axes[0].grid(True)
 
-    return history
+        axes[1].plot(epochs, history["train_loss"], "b-o", label="训练损失")
+        axes[1].plot(epochs, history["test_loss"], "r-s", label="测试损失")
+        axes[1].set_title("损失曲线")
+        axes[1].set_xlabel("Epoch")
+        axes[1].set_ylabel("Loss")
+        axes[1].legend()
+        axes[1].grid(True)
 
+        plt.tight_layout()
+        plt.savefig(save_path, dpi=150, bbox_inches="tight")
+        plt.close()
+        print(f"训练曲线已保存：{save_path}")
 
-def plot_history(history, save_path='training_history.png'):
-    """画训练/验证的准确率与损失曲线"""
-    epochs = range(1, len(history['train_loss']) + 1)
-
-    plt.figure(figsize=(12, 5))
-
-    plt.subplot(1, 2, 1)
-    plt.plot(epochs, history['train_acc'], 'b-o', label='训练准确率')
-    plt.plot(epochs, history['val_acc'], 'r-s', label='测试准确率')
-    plt.title('准确率曲线')
-    plt.xlabel('Epoch')
-    plt.ylabel('Accuracy')
-    plt.legend()
-    plt.grid(True)
-
-    plt.subplot(1, 2, 2)
-    plt.plot(epochs, history['train_loss'], 'b-o', label='训练损失')
-    plt.plot(epochs, history['val_loss'], 'r-s', label='测试损失')
-    plt.title('损失曲线')
-    plt.xlabel('Epoch')
-    plt.ylabel('Loss')
-    plt.legend()
-    plt.grid(True)
-
-    plt.tight_layout()
-    plt.savefig(save_path, dpi=150, bbox_inches='tight')
-    plt.close()
+    except Exception as error:
+        # 画图失败就打印文本表格，不让训练结果丢失
+        print(f"绘制训练曲线失败：{error}")
+        for i in range(len(history["train_loss"])):
+            print(f"Epoch {i + 1}: 训练 {history['train_acc'][i]:.4f} | "
+                  f"测试 {history['test_acc'][i]:.4f}")
 
 
-# ==================== 5. 单张图片预测 ====================
-def predict_single_image(model, img_path, img_size=(128, 128),
-                         class_names=None, device='cpu'):
-    """预测单张文具图片，返回 (类别, 置信度百分比)"""
+def predict_sample(model, class_names, test_dir):
+    """对测试集的一张图做预测，并保存 prediction_<类别>.png"""
+    if not class_names:
+        return
+
+    first_class = class_names[0]
+    sample_dir = os.path.join(test_dir, first_class)
+    if not os.path.isdir(sample_dir):
+        return
+
+    candidates = [name for name in os.listdir(sample_dir)
+                  if name.lower().endswith((".jpg", ".jpeg", ".png", ".bmp"))]
+    if not candidates:
+        return
+
+    # 老师代码里用的是 苹果_1.jpg，这里优先找 类别_1.jpg，找不到就取第一张
+    default_name = f"{first_class}_1.jpg"
+    sample_name = default_name if default_name in candidates else sorted(candidates)[0]
+    sample_path = os.path.join(sample_dir, sample_name)
+
     transform = transforms.Compose([
-        transforms.Resize(img_size),
+        transforms.Resize((IMG_SIZE, IMG_SIZE)),
         transforms.ToTensor(),
-        transforms.Normalize(mean=[0.485, 0.456, 0.406],
-                             std=[0.229, 0.224, 0.225])
+        transforms.Normalize(mean=[0.485, 0.456, 0.406], std=[0.229, 0.224, 0.225])
     ])
 
-    img = custom_image_loader(img_path)
-    if img is None:
-        print('图片加载失败（损坏/格式错误）！')
-        return None, 0.0
-
-    img_tensor = transform(img).unsqueeze(0).to(device)
-
     model.eval()
+    image = Image.open(sample_path).convert("RGB")
+    img_tensor = transform(image).unsqueeze(0).to(DEVICE)
+
     with torch.no_grad():
         outputs = model(img_tensor)
         prob = torch.softmax(outputs, dim=1)
@@ -333,133 +268,108 @@ def predict_single_image(model, img_path, img_size=(128, 128),
 
     pred_class = class_names[pred_idx.item()]
     confidence = round(confidence.item() * 100, 2)
+    print(f"示例预测：{sample_path} → {pred_class}（置信度 {confidence}%）")
 
-    return pred_class, confidence
-
-
-def evaluate(model, data_loader, criterion, device):
-    """在整个数据集上计算平均损失与准确率"""
-    model.eval()
-    total_loss = 0.0
-    correct = 0
-    total = 0
-
-    with torch.no_grad():
-        for images, labels in data_loader:
-            images, labels = images.to(device), labels.to(device)
-            outputs = model(images)
-            loss = criterion(outputs, labels)
-
-            total_loss += loss.item() * images.size(0)
-            _, predicted = torch.max(outputs, 1)
-            correct += (predicted == labels).sum().item()
-            total += labels.size(0)
-
-    return total_loss / total, correct / total
+    try:
+        plt.figure(figsize=(6, 6))
+        plt.imshow(image)
+        plt.title(f"预测结果：{pred_class}\n置信度：{confidence}%")
+        plt.axis("off")
+        save_path = f"prediction_{pred_class}.png"
+        plt.savefig(save_path, dpi=150, bbox_inches="tight")
+        plt.close()
+        print(f"预测示例图已保存：{save_path}")
+    except Exception as error:
+        print(f"保存预测示例图失败：{error}")
 
 
-# ==================== 主执行流程 ====================
-if __name__ == '__main__':
-    # 检查划分后的数据集目录是否存在
-    split_data_dir = './stationery_images_split'
-    model_dir = './models'
+# ==================== 7. 主函数 ====================
+def main():
+    print(f"使用计算设备：{DEVICE}")
 
-    if not os.path.exists(model_dir):
-        os.makedirs(model_dir)
+    train_dir = os.path.join(DATA_DIR, "train")
+    test_dir = os.path.join(DATA_DIR, "test")
+    if not os.path.isdir(train_dir) or not os.path.isdir(test_dir):
+        print("未找到划分后的数据集目录！请先运行 python 2.split_data.py")
+        return
 
-    model_path = os.path.join(model_dir, 'stationery_classification_model.pth')
-    print(f'\n模型保存路径：{model_path}')
+    os.makedirs(MODEL_DIR, exist_ok=True)
 
-    if not os.path.exists(split_data_dir):
-        print('未找到划分后的数据集目录！请先运行 2.split_data.py 生成训练/测试集')
-        exit()
+    train_dataset, class_names = build_dataset(train_dir, train_transform)
+    test_dataset, test_classes = build_dataset(test_dir, val_transform)
 
-    # 步骤 1：构建数据加载器
-    train_loader, val_loader, class_names = get_data_loaders(
-        split_data_dir,
-        batch_size=32
-    )
+    if class_names != test_classes:
+        print(f"[警告] 训练集和测试集类别顺序不一致：{class_names} vs {test_classes}")
+        return
+    if len(train_dataset) == 0 or len(test_dataset) == 0:
+        print("训练集或测试集为空，请检查 2.split_data.py 的输出")
+        return
 
-    print('\n数据集加载完成')
-    print(f'类别列表：{class_names}')
-    print(
-        f'训练集批次：{len(train_loader)} | '
-        f'测试集批次：{len(val_loader)}'
-    )
+    print(f"类别列表：{class_names}")
+    print(f"训练集：{len(train_dataset)} 张 | 测试集：{len(test_dataset)} 张")
 
-    # 步骤 2：初始化模型、损失函数和优化器
-    device = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
-    print(f'\n使用计算设备：{device}')
+    train_loader = DataLoader(train_dataset, batch_size=BATCH_SIZE, shuffle=True,
+                              num_workers=NUM_WORKERS)
+    test_loader = DataLoader(test_dataset, batch_size=BATCH_SIZE, shuffle=False,
+                             num_workers=NUM_WORKERS)
 
-    model = StationeryCNN(num_classes=len(class_names)).to(device)
-    print('\n模型结构：')
+    model = StationeryCNN(num_classes=len(class_names)).to(DEVICE)
+    print("模型结构：")
     print(model)
 
     criterion = nn.CrossEntropyLoss()
-    optimizer = optim.Adam(model.parameters(), lr=0.001)
+    optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
 
-    epochs = 20
+    history = {"train_loss": [], "train_acc": [], "test_loss": [], "test_acc": []}
 
-    # 步骤 3：训练
-    print('\n开始训练模型...')
-    history = train_model(
-        model, train_loader, val_loader, criterion,
-        optimizer, device, epochs=epochs
-    )
+    print("开始训练模型...")
+    for epoch in range(1, EPOCHS + 1):
+        train_loss, train_acc = train_one_epoch(model, train_loader, criterion, optimizer,
+                                                epoch, EPOCHS)
+        test_loss, test_acc = evaluate(model, test_loader, criterion)
 
-    # 步骤 4：最终评估
-    final_loss, final_acc = evaluate(model, val_loader, criterion, device)
-    correct = int(round(final_acc * len(val_loader.dataset)))
-    print(f'\n测试集最终准确率：{final_acc:.4f} ({correct}/{len(val_loader.dataset)})')
+        history["train_loss"].append(train_loss)
+        history["train_acc"].append(train_acc)
+        history["test_loss"].append(test_loss)
+        history["test_acc"].append(test_acc)
 
-    # 步骤 5：保存模型
+        print(f"Epoch {epoch} 总结：")
+        print(f"训练损失: {train_loss:.4f} | 训练准确率: {train_acc:.4f}")
+        print(f"测试损失: {test_loss:.4f} | 测试准确率: {test_acc:.4f}")
+
+    # 最终在测试集上再评估一次
+    final_loss, final_acc = evaluate(model, test_loader, criterion)
+    correct = int(round(final_acc * len(test_dataset)))
+    print(f"测试集最终准确率：{final_acc:.4f} ({correct}/{len(test_dataset)})")
+
+    model_path = os.path.join(MODEL_DIR, MODEL_NAME)
     torch.save({
-        'model_state_dict': model.state_dict(),
-        'optimizer_state_dict': optimizer.state_dict(),
-        'class_names': class_names,
-        'final_accuracy': final_acc,
-        'epochs': epochs,
-        'history': history
+        "model_state_dict": model.state_dict(),
+        "optimizer_state_dict": optimizer.state_dict(),
+        "class_names": class_names,       # ★ 类别名必须一起存
+        "final_accuracy": final_acc,
+        "epochs": EPOCHS,
+        "history": history
     }, model_path)
-    print(f'模型已保存为：{model_path}')
+    print(f"模型已保存为：{model_path}")
 
-    # 另存一份带日期的备份
-    dated_path = os.path.join(
-        model_dir,
-        'stationery_classification_model_' + time.strftime('%Y%m%d') + '.pth'
-    )
+    # 带日期的备份（项目 models/ 目录里原本就有这种文件）
+    date_str = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+    dated_path = os.path.join(MODEL_DIR, f"stationery_classification_model_{date_str}.pth")
     torch.save({
-        'model_state_dict': model.state_dict(),
-        'optimizer_state_dict': optimizer.state_dict(),
-        'class_names': class_names,
-        'final_accuracy': final_acc,
-        'epochs': epochs,
-        'history': history
+        "model_state_dict": model.state_dict(),
+        "optimizer_state_dict": optimizer.state_dict(),
+        "class_names": class_names,
+        "final_accuracy": final_acc,
+        "epochs": EPOCHS,
+        "history": history
     }, dated_path)
-    print(f'带日期备份已保存：{dated_path}')
+    print(f"带日期备份已保存：{dated_path}")
 
-    # 步骤 6：单张图片预测示例
-    test_dir = os.path.join(split_data_dir, 'test')
-    sample_class = class_names[0]
-    sample_dir = os.path.join(test_dir, sample_class)
-    sample_names = [n for n in os.listdir(sample_dir)
-                    if n.lower().endswith(('.jpg', '.jpeg', '.png', '.bmp'))]
-    if sample_names:
-        sample_path = os.path.join(sample_dir, sorted(sample_names)[0])
-        pred_class, confidence = predict_single_image(
-            model, sample_path, class_names=class_names, device=device
-        )
-        print(f'示例预测：{sample_path} → {pred_class}（置信度 {confidence}%）')
+    plot_training_history(history)
+    predict_sample(model, class_names, test_dir)
+    print("\n下一步：python 6.distillation_cnn.py（知识蒸馏）")
 
-        try:
-            image = Image.open(sample_path).convert('RGB')
-            plt.figure(figsize=(6, 6))
-            plt.imshow(image)
-            plt.title(f'预测结果：{pred_class}\n置信度：{confidence}%')
-            plt.axis('off')
-            save_path = f'prediction_{pred_class}.png'
-            plt.savefig(save_path, dpi=150, bbox_inches='tight')
-            plt.close()
-            print(f'预测示例图已保存：{save_path}')
-        except Exception as e:
-            print(f'保存预测示例图失败：{e}')
+
+if __name__ == "__main__":
+    main()

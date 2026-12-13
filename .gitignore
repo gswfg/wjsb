@@ -1,4 +1,4 @@
-# Python
+﻿# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -15,6 +15,7 @@ stationery_images_split/
 models/*.pth
 !models/stationery_classification_model.pth
 !models/distilled_stationery_model.pth
+!models/resnet18_stationery_model.pth
 
 # 日志与临时文件
 *.log
@@ -27,3 +28,4 @@ stationery_recognition_web/backend/data/
 .idea/
 .vscode/
 .DS_Store
+

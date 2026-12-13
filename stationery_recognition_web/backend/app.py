@@ -34,7 +34,12 @@ predictor = Predictor(MODEL_DIR)
 db.init_db()
 
 ALLOWED_EXTS = {'.jpg', '.jpeg', '.png', '.bmp'}
-MODE_LABELS = {'teacher': '教师模型', 'student': '学生模型', 'ensemble': '集成模型'}
+MODE_LABELS = {
+    'cnn': '四层 CNN（教师）',
+    'student': '四层 CNN（学生）',
+    'resnet': 'ResNet18（教师）',
+    'ensemble': '三模型集成',
+}
 
 
 # ==================== 工具函数 ====================
@@ -433,8 +438,12 @@ def admin_upload_model():
         flash('请选择 .pth 模型文件', 'error')
         return redirect(url_for('admin_models'))
 
-    filename = ('stationery_classification_model.pth' if role == 'teacher'
-                else 'distilled_stationery_model.pth')
+    filename_map = {
+        'cnn': 'stationery_classification_model.pth',
+        'student': 'distilled_stationery_model.pth',
+        'resnet': 'resnet18_stationery_model.pth',
+    }
+    filename = filename_map.get(role, 'stationery_classification_model.pth')
     os.makedirs(MODEL_DIR, exist_ok=True)
     file.save(os.path.join(MODEL_DIR, filename))
     db.log_action(user['id'], '模型管理', f'上传并替换 {filename}')

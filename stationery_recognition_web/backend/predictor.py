@@ -3,25 +3,35 @@ import time
 
 import torch
 import torch.nn as nn
-from torchvision import transforms
+from torchvision import transforms, models
 from PIL import Image
 
-IMG_SIZE = (128, 128)
 FALLBACK_CLASSES = ['尺子', '本子', '杯子', '橡皮', '笔', '订书机']
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-TRANSFORM = transforms.Compose([
-    transforms.Resize(IMG_SIZE),
+CNN_TRANSFORM = transforms.Compose([
+    transforms.Resize((128, 128)),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406],
                          std=[0.229, 0.224, 0.225])
 ])
 
+RESNET_TRANSFORM = transforms.Compose([
+    transforms.Resize((224, 224)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225])
+])
+
+MODEL_FILES = {
+    'cnn': ('四层 CNN（教师）', 'stationery_classification_model.pth'),
+    'student': ('四层 CNN（学生）', 'distilled_stationery_model.pth'),
+    'resnet': ('ResNet18（教师）', 'resnet18_stationery_model.pth'),
+}
+
 
 class StationeryCNN(nn.Module):
-    """与 3.train_cnn.py 完全一致的四层卷积网络"""
-
     def __init__(self, num_classes=6):
         super(StationeryCNN, self).__init__()
 
@@ -44,6 +54,7 @@ class StationeryCNN(nn.Module):
         )
 
         self.classifier = nn.Sequential(
+            nn.Flatten(),
             nn.Dropout(0.5),
             nn.Linear(128 * 8 * 8, 256),
             nn.ReLU(inplace=True),
@@ -53,39 +64,64 @@ class StationeryCNN(nn.Module):
 
     def forward(self, x):
         x = self.features(x)
-        x = torch.flatten(x, 1)
         x = self.classifier(x)
         return x
 
 
+class StationeryResNet(nn.Module):
+    def __init__(self, num_classes=6):
+        super(StationeryResNet, self).__init__()
+        self.backbone = models.resnet18(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
+def build_model(arch, num_classes):
+    if arch == 'resnet18':
+        return StationeryResNet(num_classes)
+    return StationeryCNN(num_classes)
+
+
+def transform_for(arch):
+    return RESNET_TRANSFORM if arch == 'resnet18' else CNN_TRANSFORM
+
+
 class Predictor:
-    """加载教师/学生模型并做预测，模型文件更新后自动重新加载"""
+    """加载多套模型（CNN / ResNet18），支持单模型与集成预测"""
 
     def __init__(self, model_dir):
         self.model_dir = model_dir
         self.cache = {}
 
-    def _load(self, filename):
+    def _load(self, key):
+        label, filename = MODEL_FILES[key]
         path = os.path.join(self.model_dir, filename)
+
         if not os.path.isfile(path):
             return None
 
         mtime = os.path.getmtime(path)
-        cached = self.cache.get(filename)
+        cached = self.cache.get(key)
         if cached is not None and cached['mtime'] == mtime:
             return cached
 
         try:
             checkpoint = torch.load(path, map_location=DEVICE)
             class_names = checkpoint.get('class_names', FALLBACK_CLASSES)
-            model = StationeryCNN(num_classes=len(class_names))
+            arch = checkpoint.get('arch', 'cnn')
+            model = build_model(arch, len(class_names))
             model.load_state_dict(checkpoint['model_state_dict'])
             model.to(DEVICE)
             model.eval()
 
             info = {
                 'mtime': mtime,
+                'key': key,
+                'label': label,
                 'model': model,
+                'arch': arch,
                 'class_names': class_names,
                 'accuracy': checkpoint.get('final_accuracy', checkpoint.get('best_test_acc')),
                 'epochs': checkpoint.get('epochs', checkpoint.get('epoch')),
@@ -93,54 +129,53 @@ class Predictor:
                 'updated_at': time.strftime('%Y-%m-%d %H:%M:%S', time.localtime(mtime)),
                 'path': path,
             }
-            self.cache[filename] = info
+            self.cache[key] = info
             return info
         except Exception as e:
             print(f'模型加载失败 {filename}：{e}')
             return None
 
-    def teacher(self):
-        return self._load('stationery_classification_model.pth')
-
-    def student(self):
-        return self._load('distilled_stationery_model.pth')
+    def available(self):
+        return {key: self._load(key) for key in MODEL_FILES if self._load(key)}
 
     def available_modes(self):
-        modes = []
-        if self.teacher():
-            modes.append('teacher')
-        if self.student():
-            modes.append('student')
-        if self.teacher() and self.student():
-            modes.append('ensemble')
-        return modes
+        keys = list(self.available().keys())
+        if len(keys) >= 2:
+            keys.append('ensemble')
+        return keys
 
     def predict(self, image, mode='ensemble'):
         """返回 dict：class / confidence / probs / mode"""
-        teacher = self.teacher()
-        student = self.student()
+        entries = self.available()
+        if not entries:
+            return None
 
-        if mode == 'teacher' and teacher is None:
-            mode = 'ensemble' if student else 'teacher'
-        if mode == 'student' and student is None:
-            mode = 'ensemble' if teacher else 'student'
-        if mode == 'ensemble' and (teacher is None or student is None):
-            mode = 'teacher' if teacher else 'student'
+        if mode not in entries and mode != 'ensemble':
+            mode = 'cnn' if 'cnn' in entries else list(entries)[0]
 
-        img_tensor = TRANSFORM(image.convert('RGB')).unsqueeze(0).to(DEVICE)
+        if mode == 'ensemble':
+            if len(entries) < 2:
+                mode = 'cnn' if 'cnn' in entries else list(entries)[0]
+            else:
+                mode = 'ensemble'
+
+        rgb = image.convert('RGB')
+        class_names = list(entries.values())[0]['class_names']
 
         with torch.no_grad():
-            if mode == 'teacher' and teacher:
-                logits = teacher['model'](img_tensor)
-                class_names = teacher['class_names']
-            elif mode == 'student' and student:
-                logits = student['model'](img_tensor)
-                class_names = student['class_names']
-            elif teacher and student:
-                logits = (teacher['model'](img_tensor) + student['model'](img_tensor)) / 2.0
-                class_names = teacher['class_names']
+            if mode == 'ensemble':
+                weights = {'cnn': 0.2, 'student': 0.2, 'resnet': 0.6}
+                available = {k: weights.get(k, 0) for k in entries}
+                weight_sum = sum(available.values()) or 1.0
+                logits = None
+                for key, entry in entries.items():
+                    tensor = transform_for(entry['arch'])(rgb).unsqueeze(0).to(DEVICE)
+                    out = entry['model'](tensor) * (available[key] / weight_sum)
+                    logits = out if logits is None else logits + out
             else:
-                return None
+                entry = entries[mode]
+                tensor = transform_for(entry['arch'])(rgb).unsqueeze(0).to(DEVICE)
+                logits = entry['model'](tensor)
 
             prob = torch.softmax(logits, dim=1)[0]
             confidence, index = torch.max(prob, 0)
@@ -157,14 +192,15 @@ class Predictor:
         }
 
     def model_info(self):
-        """给管理员页面用的模型信息"""
         result = {}
-        for key, loader in (('teacher', self.teacher), ('student', self.student)):
-            info = loader()
+        for key in MODEL_FILES:
+            info = self._load(key)
             if info is None:
                 result[key] = None
             else:
                 result[key] = {
+                    'label': info['label'],
+                    'arch': info['arch'],
                     'accuracy': info['accuracy'],
                     'epochs': info['epochs'],
                     'file_size': round(info['file_size'] / 1024 / 1024, 2),

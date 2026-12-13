@@ -122,6 +122,7 @@ class StationeryCNN(nn.Module):
         )
 
         self.classifier = nn.Sequential(
+            nn.Flatten(),
             nn.Dropout(0.5),
             nn.Linear(128 * 8 * 8, 256),
             nn.ReLU(inplace=True),
@@ -131,7 +132,6 @@ class StationeryCNN(nn.Module):
 
     def forward(self, x):
         x = self.features(x)
-        x = torch.flatten(x, 1)
         x = self.classifier(x)
         return x
 

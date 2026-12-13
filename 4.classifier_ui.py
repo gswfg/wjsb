@@ -1,24 +1,32 @@
 import os
-import time
 
 import torch
 import torch.nn as nn
-from torchvision import transforms
+from torchvision import transforms, models
 from PIL import Image, ImageTk
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, ttk
 
-MODEL_PATH = 'models/stationery_classification_model.pth'
 USER_INFO_PATH = 'user_info.txt'
-IMG_SIZE = (128, 128)
-
-# 模型缺失时的兜底类别，保证界面仍能打开
 FALLBACK_CLASSES = ['尺子', '本子', '杯子', '橡皮', '笔', '订书机']
+
+# 两套模型：四层 CNN 与 ResNet18
+MODEL_CHOICES = [
+    ('四层 CNN（128）', 'models/stationery_classification_model.pth'),
+    ('ResNet18（224）', 'models/resnet18_stationery_model.pth'),
+]
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
 PREDICT_TRANSFORM = transforms.Compose([
-    transforms.Resize(IMG_SIZE),
+    transforms.Resize((128, 128)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225])
+])
+
+RESNET_TRANSFORM = transforms.Compose([
+    transforms.Resize((224, 224)),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406],
                          std=[0.229, 0.224, 0.225])
@@ -26,7 +34,7 @@ PREDICT_TRANSFORM = transforms.Compose([
 
 
 class StationeryCNN(nn.Module):
-    """与 3.train_cnn.py 完全一致的四层卷积网络"""
+    """四层卷积网络（与 3.train_cnn.py 一致）"""
 
     def __init__(self, num_classes=6):
         super(StationeryCNN, self).__init__()
@@ -50,6 +58,7 @@ class StationeryCNN(nn.Module):
         )
 
         self.classifier = nn.Sequential(
+            nn.Flatten(),
             nn.Dropout(0.5),
             nn.Linear(128 * 8 * 8, 256),
             nn.ReLU(inplace=True),
@@ -59,13 +68,48 @@ class StationeryCNN(nn.Module):
 
     def forward(self, x):
         x = self.features(x)
-        x = torch.flatten(x, 1)
         x = self.classifier(x)
         return x
 
 
+class StationeryResNet(nn.Module):
+    """ResNet18 迁移学习模型（与 3.train_resnet18.py 一致）"""
+
+    def __init__(self, num_classes=6):
+        super(StationeryResNet, self).__init__()
+        self.backbone = models.resnet18(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
+def build_model(arch, num_classes):
+    if arch == 'resnet18':
+        return StationeryResNet(num_classes)
+    return StationeryCNN(num_classes)
+
+
+def load_model(model_path):
+    """按 checkpoint 里的 arch 字段构建对应模型"""
+    if not os.path.exists(model_path):
+        return None, DEVICE, FALLBACK_CLASSES, 'cnn'
+
+    try:
+        checkpoint = torch.load(model_path, map_location=DEVICE)
+        class_names = checkpoint.get('class_names', FALLBACK_CLASSES)
+        arch = checkpoint.get('arch', 'cnn')
+        model = build_model(arch, len(class_names))
+        model.load_state_dict(checkpoint['model_state_dict'])
+        model.to(DEVICE)
+        model.eval()
+        return model, DEVICE, class_names, arch
+    except Exception as e:
+        messagebox.showwarning('提示', f'模型加载失败：{e}')
+        return None, DEVICE, FALLBACK_CLASSES, 'cnn'
+
+
 def load_user_info(path=USER_INFO_PATH):
-    """读取账号文件，支持 用户名:密码 / 用户名/密码 / 用户名 密码 三种写法"""
     users = {}
     if not os.path.exists(path):
         print(f'未找到账号文件：{path}，使用默认账号 admin/123456')
@@ -89,25 +133,6 @@ def load_user_info(path=USER_INFO_PATH):
     if not users:
         users['admin'] = '123456'
     return users
-
-
-def load_model():
-    """加载模型；失败时返回兜底类别，界面仍可运行"""
-    if not os.path.exists(MODEL_PATH):
-        messagebox.showwarning('提示', '未找到模型文件！\n仍可运行界面，但无法预测')
-        return None, DEVICE, FALLBACK_CLASSES
-
-    try:
-        checkpoint = torch.load(MODEL_PATH, map_location=DEVICE)
-        class_names = checkpoint.get('class_names', FALLBACK_CLASSES)
-        model = StationeryCNN(num_classes=len(class_names))
-        model.load_state_dict(checkpoint['model_state_dict'])
-        model.to(DEVICE)
-        model.eval()
-        return model, DEVICE, class_names
-    except Exception as e:
-        messagebox.showwarning('提示', f'模型加载失败：{e}\n仍可运行界面，但无法预测')
-        return None, DEVICE, FALLBACK_CLASSES
 
 
 class LoginWindow:
@@ -156,14 +181,20 @@ class ClassifierApp:
     def __init__(self, root):
         self.root = root
         self.root.title('文具图像分类器')
-        self.root.geometry('720x640')
+        self.root.geometry('720x700')
 
-        self.model, self.device, self.class_names = load_model()
-        self.transform = PREDICT_TRANSFORM
+        self.model = None
+        self.device = DEVICE
+        self.class_names = FALLBACK_CLASSES
+        self.arch = 'cnn'
         self.current_image = None
         self.current_path = ''
 
         self.build_ui()
+
+        # 默认加载第一套模型
+        self.model_select.current(0)
+        self.switch_model()
 
     def build_ui(self):
         tk.Label(self.root, text='文具图像分类器', font=('SimHei', 18, 'bold')).pack(pady=8)
@@ -180,6 +211,14 @@ class ClassifierApp:
         self.path_label = tk.Label(self.root, text='图片路径：-', font=('SimHei', 9), fg='#666666')
         self.path_label.pack(pady=2)
 
+        model_frame = tk.Frame(self.root)
+        model_frame.pack(pady=4)
+        tk.Label(model_frame, text='模型：', font=('SimHei', 11)).grid(row=0, column=0)
+        self.model_select = ttk.Combobox(model_frame, width=22, state='readonly',
+                                         values=[name for name, _ in MODEL_CHOICES])
+        self.model_select.grid(row=0, column=1)
+        self.model_select.bind('<<ComboboxSelected>>', lambda event: self.switch_model())
+
         button_frame = tk.Frame(self.root)
         button_frame.pack(pady=8)
 
@@ -194,6 +233,23 @@ class ClassifierApp:
         self.result_label = tk.Label(self.root, text='预测结果：无', font=('SimHei', 14, 'bold'),
                                      fg='#1a5fb4', wraplength=560, justify=tk.CENTER)
         self.result_label.pack(pady=10)
+
+    def switch_model(self):
+        index = self.model_select.current()
+        if index < 0:
+            return
+        name, path = MODEL_CHOICES[index]
+        self.model, self.device, self.class_names, self.arch = load_model(path)
+
+        if self.model is None:
+            self.result_label.config(text=f'{name}：模型文件不存在或加载失败')
+            self.predict_button.config(state=tk.DISABLED)
+        else:
+            self.result_label.config(text=f'已加载 {name}，请选择图片')
+            self.predict_button.config(state=tk.NORMAL if self.current_image else tk.DISABLED)
+
+    def _transform(self):
+        return RESNET_TRANSFORM if self.arch == 'resnet18' else PREDICT_TRANSFORM
 
     def choose_image(self):
         file_path = filedialog.askopenfilename(
@@ -216,11 +272,11 @@ class ClassifierApp:
         display.thumbnail((500, 280))
         photo = ImageTk.PhotoImage(display)
         self.image_label.config(image=photo, text='')
-        self.image_label.photo = photo      # 必须持有引用，否则图片会被回收变空白
+        self.image_label.photo = photo
 
         self.path_label.config(text=f'图片路径：{file_path}')
         self.result_label.config(text='预测结果：无')
-        self.predict_button.config(state=tk.NORMAL)
+        self.predict_button.config(state=tk.NORMAL if self.model else tk.DISABLED)
 
     def predict(self):
         if self.model is None:
@@ -231,7 +287,7 @@ class ClassifierApp:
             return
 
         try:
-            img_tensor = self.transform(self.current_image).unsqueeze(0).to(self.device)
+            img_tensor = self._transform()(self.current_image).unsqueeze(0).to(self.device)
             with torch.no_grad():
                 outputs = self.model(img_tensor)
                 prob = torch.softmax(outputs, dim=1)
@@ -239,7 +295,9 @@ class ClassifierApp:
 
             pred_class = self.class_names[pred_idx.item()]
             confidence = round(confidence.item() * 100, 2)
-            self.result_label.config(text=f'预测结果：{pred_class}\n置信度：{confidence}%')
+            model_name = MODEL_CHOICES[self.model_select.current()][0]
+            self.result_label.config(
+                text=f'预测结果：{pred_class}\n置信度：{confidence}%（{model_name}）')
         except Exception as e:
             messagebox.showerror('错误', f'预测失败：{e}')
 

@@ -7,24 +7,40 @@ import cv2
 import numpy as np
 import torch
 import torch.nn as nn
-from torchvision import transforms, datasets
+from torchvision import transforms, models, datasets
 from torch.utils.data import DataLoader
 from PIL import Image, ImageTk
 import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
-MODEL_DIR = 'models'
-TEACHER_MODEL_PATH = 'models/stationery_classification_model.pth'
-STUDENT_MODEL_PATH = 'models/distilled_stationery_model.pth'
 USER_INFO_PATH = 'user_info.txt'
-
-IMG_SIZE = (128, 128)
 FALLBACK_CLASSES = ['尺子', '本子', '杯子', '橡皮', '笔', '订书机']
+
+# 两套模型：四层 CNN（教师/学生）与 ResNet18
+MODEL_FILES = {
+    'cnn': ('四层 CNN（教师）', 'models/stationery_classification_model.pth'),
+    'student': ('四层 CNN（学生）', 'models/distilled_stationery_model.pth'),
+    'resnet': ('ResNet18（教师）', 'models/resnet18_stationery_model.pth'),
+}
+
+MODE_LABELS = {
+    'cnn': '四层 CNN（教师）',
+    'student': '四层 CNN（学生）',
+    'resnet': 'ResNet18（教师）',
+    'ensemble': '三模型集成',
+}
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-PREDICT_TRANSFORM = transforms.Compose([
-    transforms.Resize(IMG_SIZE),
+CNN_TRANSFORM = transforms.Compose([
+    transforms.Resize((128, 128)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225])
+])
+
+RESNET_TRANSFORM = transforms.Compose([
+    transforms.Resize((224, 224)),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406],
                          std=[0.229, 0.224, 0.225])
@@ -55,6 +71,7 @@ class StationeryCNN(nn.Module):
         )
 
         self.classifier = nn.Sequential(
+            nn.Flatten(),
             nn.Dropout(0.5),
             nn.Linear(128 * 8 * 8, 256),
             nn.ReLU(inplace=True),
@@ -64,9 +81,28 @@ class StationeryCNN(nn.Module):
 
     def forward(self, x):
         x = self.features(x)
-        x = torch.flatten(x, 1)
         x = self.classifier(x)
         return x
+
+
+class StationeryResNet(nn.Module):
+    def __init__(self, num_classes=6):
+        super(StationeryResNet, self).__init__()
+        self.backbone = models.resnet18(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
+def build_model(arch, num_classes):
+    if arch == 'resnet18':
+        return StationeryResNet(num_classes)
+    return StationeryCNN(num_classes)
+
+
+def transform_for(arch):
+    return RESNET_TRANSFORM if arch == 'resnet18' else CNN_TRANSFORM
 
 
 # ==================== 工具函数 ====================
@@ -96,116 +132,136 @@ def load_user_info(path=USER_INFO_PATH):
     return users
 
 
-def load_single_model(model_path, device):
-    """加载单个模型，返回 (模型, 类别列表, 类别数)"""
+def load_single_model(model_path, device=DEVICE):
+    """返回 (模型, 类别列表, arch)；失败返回 (None, [], None)"""
     if not os.path.exists(model_path):
-        print(f'未找到模型文件：{model_path}')
-        return None, [], 0
+        return None, [], None
 
     try:
         checkpoint = torch.load(model_path, map_location=device)
         class_names = checkpoint.get('class_names', FALLBACK_CLASSES)
-        model = StationeryCNN(num_classes=len(class_names))
+        arch = checkpoint.get('arch', 'cnn')
+        model = build_model(arch, len(class_names))
         model.load_state_dict(checkpoint['model_state_dict'])
         model.to(device)
         model.eval()
-        return model, class_names, len(class_names)
+        return model, class_names, arch
     except Exception as e:
         print(f'模型加载失败：{model_path}（{e}）')
-        return None, [], 0
+        return None, [], None
 
 
-def load_ensemble_models(teacher_path, student_path, device):
-    """加载教师 + 学生，并校验类别数与类别顺序"""
-    teacher_model, teacher_classes, teacher_num = load_single_model(teacher_path, device)
-    student_model, student_classes, student_num = load_single_model(student_path, device)
+def load_all_models(device=DEVICE):
+    models_dict = {}
+    class_names = None
 
-    if teacher_model is None or student_model is None:
-        return teacher_model, student_model, device, teacher_classes
+    for key, (label, path) in MODEL_FILES.items():
+        model, classes, arch = load_single_model(path, device)
+        if model is None:
+            continue
+        if class_names is None:
+            class_names = classes
+        elif class_names != classes:
+            print(f'[警告] {label} 的类别顺序与其它模型不一致，已跳过')
+            continue
+        models_dict[key] = {'model': model, 'arch': arch, 'label': label}
 
-    if teacher_num != student_num:
-        messagebox.showerror('错误', f'类别数不一致！教师：{teacher_num} | 学生：{student_num}')
-        return None, None, device, []
-
-    if teacher_classes != student_classes:
-        messagebox.showerror('错误',
-                             f'类别顺序不一致！\n教师：{teacher_classes}\n学生：{student_classes}')
-        return None, None, device, []
-
-    return teacher_model, student_model, device, teacher_classes
+    return models_dict, class_names or FALLBACK_CLASSES
 
 
 def to_pil_image(frame):
-    """把摄像头 BGR 帧或 PIL 图片统一转成 RGB 图片"""
     if isinstance(frame, np.ndarray):
-        rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
-        return Image.fromarray(rgb)
+        return Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
     return frame.convert('RGB')
 
 
-def predict_single_frame(frame, model, class_names, device):
-    """单模型预测"""
+def model_logits(entry, image, device):
+    tensor = transform_for(entry['arch'])(image).unsqueeze(0).to(device)
+    with torch.no_grad():
+        return entry['model'](tensor)
+
+
+def predict_by_mode(frame, mode, models_dict, class_names, device=DEVICE):
+    """按模式预测，返回 (类别, 置信度)"""
     image = to_pil_image(frame)
-    img_tensor = PREDICT_TRANSFORM(image).unsqueeze(0).to(device)
 
     with torch.no_grad():
-        logits = model(img_tensor)
+        if mode == 'ensemble':
+            weights = {'cnn': 0.2, 'student': 0.2, 'resnet': 0.6}
+            available = {k: weights.get(k, 0) for k in models_dict}
+            weight_sum = sum(available.values()) or 1.0
+            total = None
+            for key, entry in models_dict.items():
+                out = model_logits(entry, image, device) * (available[key] / weight_sum)
+                total = out if total is None else total + out
+            logits = total
+        else:
+            entry = models_dict.get(mode)
+            if entry is None:
+                return None, 0.0
+            logits = model_logits(entry, image, device)
+
         prob = torch.softmax(logits, dim=1)
         confidence, pred_idx = torch.max(prob, 1)
 
     return class_names[pred_idx.item()], round(confidence.item() * 100, 2)
 
 
-def predict_ensemble_frame(frame, teacher_model, student_model, class_names, device):
-    """集成预测：先平均 logits，再 softmax"""
-    image = to_pil_image(frame)
-    img_tensor = PREDICT_TRANSFORM(image).unsqueeze(0).to(device)
-
-    with torch.no_grad():
-        teacher_logits = teacher_model(img_tensor)
-        student_logits = student_model(img_tensor)
-        ensemble_logits = (teacher_logits + student_logits) / 2.0
-        prob = torch.softmax(ensemble_logits, dim=1)
-        confidence, pred_idx = torch.max(prob, 1)
-
-    return class_names[pred_idx.item()], round(confidence.item() * 100, 2)
-
-
-def evaluate_ensemble_accuracy(teacher_model, student_model, class_names,
-                               data_dir, result_queue, device=DEVICE):
-    """在测试集上分别评估教师、学生、集成的准确率"""
+def evaluate_all(models_dict, class_names, data_dir='./stationery_images_split'):
+    """在测试集上评估每种模式的准确率（每套模型用各自的输入尺寸）"""
+    result = {}
     test_dir = os.path.join(data_dir, 'test')
-    dataset = datasets.ImageFolder(test_dir, transform=PREDICT_TRANSFORM)
-    loader = DataLoader(dataset, batch_size=32, shuffle=False, num_workers=0)
+    if not os.path.isdir(test_dir):
+        return result
 
-    teacher_correct = 0
-    student_correct = 0
-    ensemble_correct = 0
-    total = 0
+    image_folder = datasets.ImageFolder(test_dir)
+    raw_samples = []
+    for path, label in image_folder.samples:
+        try:
+            raw_samples.append((Image.open(path).convert('RGB'), label))
+        except Exception:
+            continue
 
-    with torch.no_grad():
-        for images, labels in loader:
-            images, labels = images.to(device), labels.to(device)
+    if not raw_samples:
+        return result
 
-            teacher_logits = teacher_model(images)
-            student_logits = student_model(images)
-            ensemble_logits = (teacher_logits + student_logits) / 2.0
+    # 每种结构先各自预处理好张量，避免尺寸混用
+    tensors = {}
+    for entry in models_dict.values():
+        arch = entry['arch']
+        if arch in tensors:
+            continue
+        transform = transform_for(arch)
+        tensors[arch] = torch.stack([transform(img) for img, _ in raw_samples])
 
-            _, teacher_pred = torch.max(teacher_logits, 1)
-            _, student_pred = torch.max(student_logits, 1)
-            _, ensemble_pred = torch.max(ensemble_logits, 1)
+    labels = torch.tensor([label for _, label in raw_samples])
 
-            teacher_correct += (teacher_pred == labels).sum().item()
-            student_correct += (student_pred == labels).sum().item()
-            ensemble_correct += (ensemble_pred == labels).sum().item()
-            total += labels.size(0)
+    modes = list(models_dict.keys())
+    if len(models_dict) >= 2:
+        modes.append('ensemble')
 
-    result_queue.put((
-        teacher_correct / total,
-        student_correct / total,
-        ensemble_correct / total,
-        f'评估完成，测试集 {total} 张'
-    ))
+    for mode in modes:
+        logits = None
+        with torch.no_grad():
+            if mode == 'ensemble':
+                weights = {'cnn': 0.2, 'student': 0.2, 'resnet': 0.6}
+                available = {k: weights.get(k, 0) for k in models_dict}
+                weight_sum = sum(available.values()) or 1.0
+                for key, entry in models_dict.items():
+                    out = entry['model'](tensors[entry['arch']].to(DEVICE))
+                    weighted = out * (available[key] / weight_sum)
+                    logits = weighted if logits is None else logits + weighted
+            else:
+                entry = models_dict[mode]
+                logits = entry['model'](tensors[entry['arch']].to(DEVICE))
+
+            _, pred = torch.max(logits, 1)
+            correct = (pred.cpu() == labels).sum().item()
+            total = labels.size(0)
+
+        result[mode] = correct / total if total else 0.0
+
+    return result
 
 
 # ==================== 登录窗口 ====================
@@ -253,14 +309,13 @@ class LoginWindow:
 
 # ==================== 主界面 ====================
 class DistillationPredictorApp:
-    def __init__(self, root, teacher_path=TEACHER_MODEL_PATH,
-                 student_path=STUDENT_MODEL_PATH):
+    def __init__(self, root):
         self.root = root
-        self.root.title('文具识别（教师 + 学生 + 集成）')
-        self.root.geometry('820x760')
+        self.root.title('文具识别（CNN + ResNet18）')
+        self.root.geometry('840x800')
 
-        self.teacher_model, self.student_model, self.device, self.class_names = \
-            load_ensemble_models(teacher_path, student_path, DEVICE)
+        self.models_dict, self.class_names = load_all_models()
+        self.device = DEVICE
 
         self.cap = None
         self.is_camera_open = False
@@ -270,13 +325,15 @@ class DistillationPredictorApp:
 
         self.build_ui()
 
-        if self.teacher_model is None or self.student_model is None:
+        if not self.models_dict:
             self.predict_button.config(state=tk.DISABLED)
-            self.result_label.config(text='识别结果：模型未加载完整')
+            self.result_label.config(text='识别结果：模型未加载')
 
     def build_ui(self):
-        tk.Label(self.root, text='文具识别系统（教师 + 学生）',
-                 font=('SimHei', 18, 'bold')).pack(pady=8)
+        tk.Label(self.root, text='文具识别系统', font=('SimHei', 18, 'bold')).pack(pady=8)
+        tk.Label(self.root,
+                 text='模型：' + '、'.join(entry['label'] for entry in self.models_dict.values()),
+                 font=('SimHei', 9), fg='#666666').pack()
 
         self.display_frame = tk.Frame(self.root, width=760, height=380, bg='#f0f0f0',
                                       relief=tk.SUNKEN, borderwidth=2)
@@ -310,36 +367,42 @@ class DistillationPredictorApp:
                                          command=self.take_snapshot)
         self.snapshot_button.grid(row=0, column=3, padx=5)
 
+        self.save_button = tk.Button(control_frame, text='保存当前画面', width=13,
+                                     command=self.save_current)
+        self.save_button.grid(row=0, column=4, padx=5)
+
         mode_frame = tk.Frame(self.root)
         mode_frame.pack(pady=4)
 
         tk.Label(mode_frame, text='预测模式：', font=('SimHei', 11)).grid(row=0, column=0)
-        self.mode_var = tk.StringVar(value='集成模型')
-        self.mode_box = ttk.Combobox(mode_frame, textvariable=self.mode_var, width=16,
-                                     state='readonly',
-                                     values=['单模型-教师', '单模型-学生', '集成模型'])
+        self.mode_var = tk.StringVar(value=MODE_LABELS['cnn'])
+        self.mode_box = ttk.Combobox(mode_frame, textvariable=self.mode_var, width=18,
+                                     state='readonly', values=list(MODE_LABELS.values()))
         self.mode_box.grid(row=0, column=1, padx=6)
 
         self.predict_button = tk.Button(self.root, text='执行预测', width=16,
                                         command=self.predict_button_click)
         self.predict_button.pack(pady=6)
 
-        self.save_button = tk.Button(self.root, text='保存当前画面', width=16,
-                                     command=self.save_current)
-        self.save_button.pack(pady=2)
-
-        self.eval_button = tk.Button(self.root, text='评估集成准确率', width=16,
-                                     command=self.eval_ensemble_accuracy)
+        self.eval_button = tk.Button(self.root, text='评估各模式准确率', width=16,
+                                     command=self.eval_models)
         self.eval_button.pack(pady=2)
 
         self.progress = ttk.Progressbar(self.root, mode='indeterminate', length=320)
         self.progress.pack(pady=4)
 
         self.result_label = tk.Label(self.root, text='识别结果：无', font=('SimHei', 15, 'bold'),
-                                     fg='#1a5fb4', wraplength=700, justify=tk.CENTER)
+                                     fg='#1a5fb4', wraplength=720, justify=tk.CENTER)
         self.result_label.pack(pady=8)
 
         self.root.protocol('WM_DELETE_WINDOW', self.on_close)
+
+    def mode_key(self):
+        label = self.mode_var.get()
+        for key, value in MODE_LABELS.items():
+            if value == label:
+                return key
+        return 'cnn'
 
     # ---------- 本地图片 ----------
     def choose_image(self):
@@ -384,10 +447,7 @@ class DistillationPredictorApp:
         self.is_camera_open = True
         self.status_label.config(text='状态：摄像头已打开')
 
-        # 子线程只负责读帧，不操作任何 Tk 控件
-        thread = threading.Thread(target=self.camera_read_loop, daemon=True)
-        thread.start()
-
+        threading.Thread(target=self.camera_read_loop, daemon=True).start()
         self.update_camera_display()
 
     def camera_read_loop(self):
@@ -442,41 +502,6 @@ class DistillationPredictorApp:
         cv2.imwrite(save_path, self.current_frame)
         messagebox.showinfo('保存成功', f'已保存为：{save_path}')
 
-    # ---------- 预测 ----------
-    def predict_button_click(self):
-        if self.is_camera_open and self.current_frame is not None:
-            self.run_predict(self.current_frame)
-        elif self.current_image is not None:
-            self.run_predict(self.current_image)
-        else:
-            messagebox.showwarning('提示', '请先选择本地图片或打开摄像头！')
-
-    def run_predict(self, frame):
-        if self.teacher_model is None or self.student_model is None:
-            self.result_label.config(text='识别结果：模型未加载完整')
-            return
-
-        mode = self.mode_var.get()
-
-        try:
-            if mode == '单模型-教师':
-                pred_class, confidence = predict_single_frame(
-                    frame, self.teacher_model, self.class_names, self.device)
-                mode_text = '教师模型'
-            elif mode == '单模型-学生':
-                pred_class, confidence = predict_single_frame(
-                    frame, self.student_model, self.class_names, self.device)
-                mode_text = '学生模型'
-            else:
-                pred_class, confidence = predict_ensemble_frame(
-                    frame, self.teacher_model, self.student_model, self.class_names, self.device)
-                mode_text = '集成模型'
-
-            self.result_label.config(
-                text=f'识别结果：{pred_class}\n模式：{mode_text}    置信度：{confidence}%')
-        except Exception as e:
-            self.result_label.config(text=f'识别结果：预测失败（{e}）')
-
     def save_current(self):
         timestamp = time.strftime('%Y%m%d_%H%M%S')
 
@@ -492,14 +517,35 @@ class DistillationPredictorApp:
 
         messagebox.showinfo('保存成功', f'已保存为：{save_path}')
 
-    def eval_ensemble_accuracy(self):
-        if self.teacher_model is None or self.student_model is None:
-            messagebox.showwarning('提示', '模型未加载完整，无法评估')
+    # ---------- 预测 ----------
+    def predict_button_click(self):
+        if self.is_camera_open and self.current_frame is not None:
+            self.run_predict(self.current_frame)
+        elif self.current_image is not None:
+            self.run_predict(self.current_image)
+        else:
+            messagebox.showwarning('提示', '请先选择本地图片或打开摄像头！')
+
+    def run_predict(self, frame):
+        if not self.models_dict:
+            self.result_label.config(text='识别结果：模型未加载')
             return
 
-        test_dir = os.path.join('.', 'stationery_images_split', 'test')
-        if not os.path.isdir(test_dir):
-            messagebox.showwarning('提示', '未找到测试集目录，请先运行 2.split_data.py')
+        mode = self.mode_key()
+        try:
+            pred_class, confidence = predict_by_mode(
+                frame, mode, self.models_dict, self.class_names, self.device)
+            if pred_class is None:
+                self.result_label.config(text='识别结果：该模式模型不可用')
+                return
+            self.result_label.config(
+                text=f'识别结果：{pred_class}\n模式：{MODE_LABELS[mode]}    置信度：{confidence}%')
+        except Exception as e:
+            self.result_label.config(text=f'识别结果：预测失败（{e}）')
+
+    def eval_models(self):
+        if not self.models_dict:
+            messagebox.showwarning('提示', '模型未加载')
             return
 
         self.eval_button.config(state=tk.DISABLED)
@@ -508,36 +554,32 @@ class DistillationPredictorApp:
 
         def worker():
             try:
-                evaluate_ensemble_accuracy(self.teacher_model, self.student_model,
-                                           self.class_names, './stationery_images_split',
-                                           self.result_queue, self.device)
+                result = evaluate_all(self.models_dict, self.class_names)
+                self.result_queue.put(result)
             except Exception as e:
-                self.result_queue.put((0, 0, 0, f'评估失败：{e}'))
+                self.result_queue.put({'error': str(e)})
 
         threading.Thread(target=worker, daemon=True).start()
-        self.root.after(100, self.poll_eval_result)
+        self.root.after(200, self.poll_eval_result)
 
     def poll_eval_result(self):
         try:
-            teacher_acc, student_acc, ensemble_acc, message = self.result_queue.get_nowait()
+            result = self.result_queue.get_nowait()
         except queue.Empty:
-            self.root.after(100, self.poll_eval_result)
+            self.root.after(200, self.poll_eval_result)
             return
 
         self.progress.stop()
         self.eval_button.config(state=tk.NORMAL)
 
-        if '失败' in message:
-            messagebox.showerror('错误', message)
+        if 'error' in result:
+            messagebox.showerror('错误', f'评估失败：{result["error"]}')
             return
 
-        messagebox.showinfo(
-            '评估结果',
-            f'{message}\n\n'
-            f'教师模型：{teacher_acc:.4f} ({teacher_acc * 100:.2f}%)\n'
-            f'学生模型：{student_acc:.4f} ({student_acc * 100:.2f}%)\n'
-            f'集成模型：{ensemble_acc:.4f} ({ensemble_acc * 100:.2f}%)'
-        )
+        lines = ['测试集准确率：']
+        for key, acc in result.items():
+            lines.append(f'{MODE_LABELS.get(key, key)}：{acc:.4f} ({acc * 100:.2f}%)')
+        messagebox.showinfo('评估结果', '\n'.join(lines))
 
     def on_close(self):
         self.close_camera()
@@ -546,7 +588,7 @@ class DistillationPredictorApp:
 
 def start_main_window():
     root = tk.Tk()
-    DistillationPredictorApp(root, TEACHER_MODEL_PATH, STUDENT_MODEL_PATH)
+    DistillationPredictorApp(root)
     root.mainloop()
 
 

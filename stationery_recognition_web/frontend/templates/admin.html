@@ -44,10 +44,9 @@
 
         <div class="card">
           <h3>模型状态</h3>
-          {% for key, label in [('teacher', '教师模型'), ('student', '学生模型')] %}
-            {% set info = model_info[key] %}
+          {% for key, info in model_info.items() %}
             <div class="model-line">
-              <b>{{ label }}：</b>
+              <b>{{ info.label if info else key }}：</b>
               {% if info %}
                 准确率 {{ '%.2f' % (info.accuracy * 100) if info.accuracy else '?' }}% ·
                 {{ info.file_size }}MB · {{ info.updated_at }}
@@ -168,10 +167,9 @@
       <div class="grid-2">
         <div class="card">
           <h3>当前模型</h3>
-          {% for key, label in [('teacher', '教师模型'), ('student', '学生模型')] %}
-            {% set info = model_info[key] %}
+          {% for key, info in model_info.items() %}
             <div class="model-box">
-              <b>{{ label }}</b>
+              <b>{{ info.label if info else key }}</b>
               {% if info %}
                 <p>准确率：{{ '%.2f' % (info.accuracy * 100) if info.accuracy else '?' }}%</p>
                 <p>类别：{{ info.class_names | join('、') }}</p>
@@ -200,8 +198,9 @@
           <form method="post" action="{{ url_for('admin_upload_model') }}"
                 enctype="multipart/form-data" class="form-narrow">
             <select class="select" name="role">
-              <option value="teacher">替换教师模型</option>
-              <option value="student">替换学生模型</option>
+              <option value="cnn">替换四层 CNN（教师）</option>
+              <option value="student">替换四层 CNN（学生）</option>
+              <option value="resnet">替换 ResNet18（教师）</option>
             </select>
             <input class="input" type="file" name="model_file" accept=".pth" required>
             <button class="btn" type="submit">上传并生效</button>

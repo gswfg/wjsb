@@ -4,31 +4,35 @@ import time
 import cv2
 import torch
 import torch.nn as nn
-from torchvision import transforms
+from torchvision import transforms, models
 from PIL import Image, ImageTk
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import filedialog, messagebox, ttk
 
-# ==================== 1. 基本配置 ====================
-MODEL_PATH = 'models/stationery_classification_model.pth'
+MODEL_CHOICES = [
+    ('四层 CNN（128）', 'models/stationery_classification_model.pth'),
+    ('ResNet18（224）', 'models/resnet18_stationery_model.pth'),
+]
 USER_INFO_PATH = 'user_info.txt'
-IMG_SIZE = (128, 128)
-
-# 模型缺失时的兜底类别（顺序与训练时 ImageFolder 的排序一致）
 FALLBACK_CLASSES = ['尺子', '本子', '杯子', '橡皮', '笔', '订书机']
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-# 预处理必须与训练/测试阶段完全一致
 PREDICT_TRANSFORM = transforms.Compose([
-    transforms.Resize(IMG_SIZE),
+    transforms.Resize((128, 128)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225])
+])
+
+RESNET_TRANSFORM = transforms.Compose([
+    transforms.Resize((224, 224)),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406],
                          std=[0.229, 0.224, 0.225])
 ])
 
 
-# ==================== 2. 模型结构（与 3.train_cnn.py 完全一致） ====================
 class StationeryCNN(nn.Module):
     def __init__(self, num_classes=6):
         super(StationeryCNN, self).__init__()
@@ -52,6 +56,7 @@ class StationeryCNN(nn.Module):
         )
 
         self.classifier = nn.Sequential(
+            nn.Flatten(),
             nn.Dropout(0.5),
             nn.Linear(128 * 8 * 8, 256),
             nn.ReLU(inplace=True),
@@ -61,14 +66,45 @@ class StationeryCNN(nn.Module):
 
     def forward(self, x):
         x = self.features(x)
-        x = torch.flatten(x, 1)
         x = self.classifier(x)
         return x
 
 
-# ==================== 3. 工具函数 ====================
+class StationeryResNet(nn.Module):
+    def __init__(self, num_classes=6):
+        super(StationeryResNet, self).__init__()
+        self.backbone = models.resnet18(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
+def build_model(arch, num_classes):
+    if arch == 'resnet18':
+        return StationeryResNet(num_classes)
+    return StationeryCNN(num_classes)
+
+
+def load_model(model_path):
+    if not os.path.exists(model_path):
+        return None, DEVICE, FALLBACK_CLASSES, 'cnn'
+
+    try:
+        checkpoint = torch.load(model_path, map_location=DEVICE)
+        class_names = checkpoint.get('class_names', FALLBACK_CLASSES)
+        arch = checkpoint.get('arch', 'cnn')
+        model = build_model(arch, len(class_names))
+        model.load_state_dict(checkpoint['model_state_dict'])
+        model.to(DEVICE)
+        model.eval()
+        return model, DEVICE, class_names, arch
+    except Exception as e:
+        print(f'模型加载失败：{e}')
+        return None, DEVICE, FALLBACK_CLASSES, 'cnn'
+
+
 def load_user_info(path=USER_INFO_PATH):
-    """读取账号文件，支持 用户名:密码 / 用户名 / 密码 / 用户名 密码 三种写法"""
     users = {}
     if not os.path.exists(path):
         print(f'未找到账号文件：{path}，使用默认账号 admin/123456')
@@ -94,28 +130,6 @@ def load_user_info(path=USER_INFO_PATH):
     return users
 
 
-def load_model(model_path=MODEL_PATH):
-    """加载模型，返回 (模型, 设备, 类别列表)；失败返回 (None, 设备, [])"""
-    if not os.path.exists(model_path):
-        print(f'未找到模型文件：{model_path}')
-        return None, DEVICE, []
-
-    try:
-        checkpoint = torch.load(model_path, map_location=DEVICE)
-        class_names = checkpoint.get('class_names', FALLBACK_CLASSES)
-        model = StationeryCNN(num_classes=len(class_names))
-        model.load_state_dict(checkpoint['model_state_dict'])
-        model.to(DEVICE)
-        model.eval()
-        print(f'模型加载成功：{model_path}')
-        print(f'类别：{class_names}')
-        return model, DEVICE, class_names
-    except Exception as e:
-        print(f'模型加载失败：{e}')
-        return None, DEVICE, []
-
-
-# ==================== 4. 登录窗口 ====================
 class LoginWindow:
     def __init__(self, root):
         self.root = root
@@ -158,29 +172,27 @@ class LoginWindow:
             messagebox.showerror('登录失败', '用户名或密码错误！')
 
 
-# ==================== 5. 主界面 ====================
 class ClassifierApp:
     def __init__(self, root):
         self.root = root
         self.root.title('文具图像分类器（摄像头版）')
-        self.root.geometry('760x700')
+        self.root.geometry('780x760')
 
-        # 模型只在初始化时加载一次
-        self.model, self.device, self.class_names = load_model()
-        self.transform = PREDICT_TRANSFORM
+        self.model = None
+        self.device = DEVICE
+        self.class_names = FALLBACK_CLASSES
+        self.arch = 'cnn'
 
         self.cap = None
         self.is_camera_open = False
-        self.current_frame = None      # 摄像头原帧（BGR）
-        self.current_image = None      # 当前显示的 PIL 图片
+        self.current_frame = None
+        self.current_image = None
         self.frame_count = 0
 
         self.build_ui()
 
-        if self.model is None:
-            for button in (self.local_button, self.open_button, self.save_button):
-                button.config(state=tk.DISABLED)
-            self.result_label.config(text='识别结果：模型加载失败，请先运行 3.train_cnn.py')
+        self.model_select.current(0)
+        self.switch_model()
 
     def build_ui(self):
         tk.Label(self.root, text='文具图像分类器', font=('SimHei', 18, 'bold')).pack(pady=8)
@@ -199,34 +211,62 @@ class ClassifierApp:
                                      wraplength=680, justify=tk.CENTER)
         self.result_label.pack(pady=4)
 
+        model_frame = tk.Frame(self.root)
+        model_frame.pack(pady=2)
+        tk.Label(model_frame, text='模型：', font=('SimHei', 11)).grid(row=0, column=0)
+        self.model_select = ttk.Combobox(model_frame, width=22, state='readonly',
+                                         values=[name for name, _ in MODEL_CHOICES])
+        self.model_select.grid(row=0, column=1)
+        self.model_select.bind('<<ComboboxSelected>>', lambda event: self.switch_model())
+
         button_frame = tk.Frame(self.root)
         button_frame.pack(pady=8)
 
-        self.local_button = tk.Button(button_frame, text='选择本地图片', width=14,
+        self.local_button = tk.Button(button_frame, text='选择本地图片', width=13,
                                       command=self.choose_image)
-        self.local_button.grid(row=0, column=0, padx=6)
+        self.local_button.grid(row=0, column=0, padx=5)
 
-        self.open_button = tk.Button(button_frame, text='打开摄像头', width=14,
+        self.open_button = tk.Button(button_frame, text='打开摄像头', width=13,
                                      command=self.open_camera)
-        self.open_button.grid(row=0, column=1, padx=6)
+        self.open_button.grid(row=0, column=1, padx=5)
 
-        self.close_button = tk.Button(button_frame, text='关闭摄像头', width=14,
+        self.close_button = tk.Button(button_frame, text='关闭摄像头', width=13,
                                       command=self.close_camera)
-        self.close_button.grid(row=0, column=2, padx=6)
+        self.close_button.grid(row=0, column=2, padx=5)
 
-        self.save_button = tk.Button(button_frame, text='保存当前画面', width=14,
-                                     command=self.save_current)
-        self.save_button.grid(row=0, column=3, padx=6)
-
-        self.snapshot_button = tk.Button(button_frame, text='拍照', width=14,
+        self.snapshot_button = tk.Button(button_frame, text='拍照', width=13,
                                          command=self.take_snapshot)
-        self.snapshot_button.grid(row=0, column=4, padx=6)
+        self.snapshot_button.grid(row=0, column=3, padx=5)
+
+        self.save_button = tk.Button(button_frame, text='保存当前画面', width=13,
+                                     command=self.save_current)
+        self.save_button.grid(row=0, column=4, padx=5)
 
         self.root.protocol('WM_DELETE_WINDOW', self.on_close)
 
+    def switch_model(self):
+        index = self.model_select.current()
+        if index < 0:
+            return
+        name, path = MODEL_CHOICES[index]
+        self.model, self.device, self.class_names, self.arch = load_model(path)
+
+        if self.model is None:
+            self.status_label.config(text=f'状态：{name} 模型加载失败')
+            self.local_button.config(state=tk.DISABLED)
+            self.open_button.config(state=tk.DISABLED)
+            self.snapshot_button.config(state=tk.DISABLED)
+        else:
+            self.status_label.config(text=f'状态：已加载 {name}')
+            self.local_button.config(state=tk.NORMAL)
+            self.open_button.config(state=tk.NORMAL)
+            self.snapshot_button.config(state=tk.NORMAL)
+
+    def _transform(self):
+        return RESNET_TRANSFORM if self.arch == 'resnet18' else PREDICT_TRANSFORM
+
     # ---------- 本地图片 ----------
     def choose_image(self):
-        # 选图前先关闭摄像头，停止画面刷新
         if self.is_camera_open:
             self.close_camera()
 
@@ -251,7 +291,7 @@ class ClassifierApp:
 
     def show_image(self, image):
         display = image.copy()
-        display.thumbnail((640, 360))
+        display.thumbnail((700, 340))
         photo = ImageTk.PhotoImage(display)
         self.preview_label.config(image=photo, text='')
         self.preview_label.photo = photo
@@ -292,7 +332,6 @@ class ClassifierApp:
         image = Image.fromarray(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
         self.show_image(image)
 
-        # 每 10 帧识别一次，避免占满 CPU
         if self.frame_count % 10 == 0:
             self.predict_and_show(image, update_image=False)
 
@@ -307,6 +346,17 @@ class ClassifierApp:
         self.status_label.config(text='状态：摄像头已关闭')
         self.preview_label.config(image='', text='未选择图片 / 未打开摄像头')
         self.preview_label.photo = None
+
+    def take_snapshot(self):
+        if not self.is_camera_open or self.current_frame is None:
+            messagebox.showwarning('提示', '请先打开摄像头')
+            return
+
+        image = Image.fromarray(cv2.cvtColor(self.current_frame, cv2.COLOR_BGR2RGB))
+        self.current_image = image
+        self.show_image(image)
+        self.status_label.config(text='状态：已拍照')
+        self.predict_and_show(image, update_image=False)
 
     def save_current(self):
         timestamp = time.strftime('%Y%m%d_%H%M%S')
@@ -323,18 +373,6 @@ class ClassifierApp:
 
         messagebox.showinfo('保存成功', f'已保存为：{save_path}')
 
-    def take_snapshot(self):
-        """拍照：截取当前摄像头帧并立即识别"""
-        if not self.is_camera_open or self.current_frame is None:
-            messagebox.showwarning('提示', '请先打开摄像头')
-            return
-
-        image = Image.fromarray(cv2.cvtColor(self.current_frame, cv2.COLOR_BGR2RGB))
-        self.current_image = image
-        self.show_image(image)
-        self.status_label.config(text='状态：已拍照')
-        self.predict_and_show(image, update_image=False)
-
     # ---------- 预测 ----------
     def predict_and_show(self, image, update_image=True):
         if self.model is None:
@@ -342,7 +380,7 @@ class ClassifierApp:
             return
 
         try:
-            tensor = self.transform(image).unsqueeze(0).to(self.device)
+            tensor = self._transform()(image).unsqueeze(0).to(self.device)
             with torch.no_grad():
                 outputs = self.model(tensor)
                 prob = torch.softmax(outputs, dim=1)
@@ -350,11 +388,12 @@ class ClassifierApp:
 
             pred_class = self.class_names[pred_idx.item()]
             confidence = round(confidence.item() * 100, 2)
-            self.result_label.config(text=f'识别结果：{pred_class}    置信度：{confidence}%')
+            model_name = MODEL_CHOICES[self.model_select.current()][0]
+            self.result_label.config(
+                text=f'识别结果：{pred_class}    置信度：{confidence}%（{model_name}）')
         except Exception as e:
             self.result_label.config(text=f'识别结果：预测失败（{e}）')
 
-    # ---------- 退出 ----------
     def on_close(self):
         self.close_camera()
         self.root.destroy()

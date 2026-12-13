@@ -15,12 +15,11 @@
   </div>
 
   <div class="chips" style="margin-top:16px">
-    {% if model_info.teacher %}
-      <span class="chip">教师模型 {{ '%.2f' % (model_info.teacher.accuracy * 100) if model_info.teacher.accuracy else '?' }}%</span>
-    {% endif %}
-    {% if model_info.student %}
-      <span class="chip">学生模型 {{ '%.2f' % (model_info.student.accuracy * 100) if model_info.student.accuracy else '?' }}%</span>
-    {% endif %}
+    {% for key, info in model_info.items() %}
+      {% if info %}
+        <span class="chip">{{ info.label }} {{ '%.2f' % (info.accuracy * 100) if info.accuracy else '?' }}%</span>
+      {% endif %}
+    {% endfor %}
     <span class="chip">CPU 推理</span>
   </div>
 </section>
