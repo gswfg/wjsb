@@ -1,6 +1,9 @@
 
 
 import os
+
+# 保证从任意目录启动都能找到数据与模型
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import datetime
 
 import torch

@@ -1,4 +1,7 @@
 import os
+
+# 保证从任意目录启动都能找到数据与模型
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import importlib.util
 
 # 复用 1.data_download.py 里的爬虫类，只爬一个类别，方便单独调试

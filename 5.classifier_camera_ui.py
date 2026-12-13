@@ -1,4 +1,7 @@
 import os
+
+# 保证从任意目录启动都能找到数据与模型
+os.chdir(os.path.dirname(os.path.abspath(__file__)))
 import time
 
 import cv2
@@ -250,10 +253,20 @@ class ClassifierApp:
         if index < 0:
             return
         name, path = MODEL_CHOICES[index]
+
+        if not os.path.exists(path):
+            self.model = None
+            self.status_label.config(
+                text=f'状态：{name} 模型文件不存在（{os.path.abspath(path)}）')
+            self.local_button.config(state=tk.DISABLED)
+            self.open_button.config(state=tk.DISABLED)
+            self.snapshot_button.config(state=tk.DISABLED)
+            return
+
         self.model, self.device, self.class_names, self.arch = load_model(path)
 
         if self.model is None:
-            self.status_label.config(text=f'状态：{name} 模型加载失败')
+            self.status_label.config(text=f'状态：{name} 模型加载失败（结构与权重不匹配）')
             self.local_button.config(state=tk.DISABLED)
             self.open_button.config(state=tk.DISABLED)
             self.snapshot_button.config(state=tk.DISABLED)
