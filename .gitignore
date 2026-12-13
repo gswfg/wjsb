@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# 虚拟环境与缓存
+.venv/
+.torch_cache/
+
+# 数据集（体积大，可重新爬取生成）
+stationery_images/
+stationery_images_split/
+
+# 中间模型（保留两个最终模型）
+models/*.pth
+!models/stationery_classification_model.pth
+!models/distilled_stationery_model.pth
+
+# 日志与临时文件
+*.log
+backend/data/
+stationery_recognition_web/backend/data/
+*.db
+*.sqlite3
+
+# 编辑器
+.idea/
+.vscode/
+.DS_Store

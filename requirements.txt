@@ -1,0 +1,33 @@
+# 文具图像分类项目依赖（Windows + Python 3.13，本机选择 CPU 版 PyTorch）
+# 注意：torch / torchvision 请用下面的 CPU 专用命令安装，不要直接 pip install torch
+
+# --- 深度学习 ---
+torch
+torchvision
+
+# --- 图像处理 ---
+numpy
+Pillow
+opencv-python
+
+# --- 下载与绘图 ---
+requests
+matplotlib
+tqdm
+
+# ============================================================
+# 安装顺序（在 wj_recognition 目录下执行）：
+#
+# python -m venv .venv
+# .\.venv\Scripts\activate
+# python -m pip install --upgrade pip
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+# pip install -r requirements.txt
+#
+# 验证：
+# python -c "import torch, torchvision, cv2; print(torch.__version__, torch.cuda.is_available(), torchvision.__version__)"
+# 预期：2.x.x False 0.2x.x（CPU 版第二项就是 False）
+#
+# 如果以后换上 NVIDIA 显卡并想用 GPU：
+# pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
+# ============================================================

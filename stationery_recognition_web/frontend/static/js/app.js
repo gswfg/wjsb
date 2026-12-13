@@ -1,0 +1,182 @@
+(function () {
+  var btnPredict = document.getElementById('btnPredict');
+  if (!btnPredict) {
+    return; // 非识别页，不初始化
+  }
+
+  var dropZone = document.getElementById('dropZone');
+  var fileInput = document.getElementById('fileInput');
+  var previewImg = document.getElementById('previewImg');
+  var btnChoose = document.getElementById('btnChoose');
+  var btnCamera = document.getElementById('btnCamera');
+  var btnCapture = document.getElementById('btnCapture');
+  var video = document.getElementById('video');
+  var canvas = document.getElementById('canvas');
+  var cameraTip = document.getElementById('cameraTip');
+  var modeSelect = document.getElementById('modeSelect');
+  var statusText = document.getElementById('statusText');
+  var resultClass = document.getElementById('resultClass');
+  var resultMeta = document.getElementById('resultMeta');
+  var resultCard = document.getElementById('resultCard');
+  var probList = document.getElementById('probList');
+
+  var state = { file: null, dataUrl: null };
+  var stream = null;
+
+  function setStatus(text) {
+    statusText.textContent = '状态：' + text;
+  }
+
+  function enablePredict(ok) {
+    btnPredict.disabled = !ok;
+  }
+
+  function showPreview(src) {
+    previewImg.src = src;
+    previewImg.style.display = 'block';
+  }
+
+  function handleFile(file) {
+    if (!file) return;
+    if (!file.type || file.type.indexOf('image/') !== 0) {
+      alert('请选择图片文件');
+      return;
+    }
+    state.file = file;
+    state.dataUrl = null;
+    var reader = new FileReader();
+    reader.onload = function (e) {
+      showPreview(e.target.result);
+      setStatus('已选择图片 ' + file.name);
+      enablePredict(true);
+    };
+    reader.readAsDataURL(file);
+  }
+
+  btnChoose.addEventListener('click', function () {
+    fileInput.click();
+  });
+
+  fileInput.addEventListener('change', function () {
+    handleFile(fileInput.files[0]);
+  });
+
+  ['dragenter', 'dragover'].forEach(function (name) {
+    dropZone.addEventListener(name, function (e) {
+      e.preventDefault();
+      dropZone.classList.add('dragover');
+    });
+  });
+
+  ['dragleave', 'drop'].forEach(function (name) {
+    dropZone.addEventListener(name, function (e) {
+      e.preventDefault();
+      dropZone.classList.remove('dragover');
+    });
+  });
+
+  dropZone.addEventListener('drop', function (e) {
+    if (e.dataTransfer.files && e.dataTransfer.files.length) {
+      handleFile(e.dataTransfer.files[0]);
+    }
+  });
+
+  btnCamera.addEventListener('click', function () {
+    if (stream) {
+      stream.getTracks().forEach(function (t) { t.stop(); });
+      stream = null;
+      video.srcObject = null;
+      video.style.display = 'none';
+      btnCamera.textContent = '打开摄像头';
+      btnCapture.disabled = true;
+      cameraTip.textContent = '摄像头已关闭。';
+      return;
+    }
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      alert('当前浏览器不支持摄像头，请使用本地图片');
+      return;
+    }
+
+    navigator.mediaDevices.getUserMedia({ video: true })
+      .then(function (s) {
+        stream = s;
+        video.srcObject = s;
+        video.style.display = 'block';
+        btnCamera.textContent = '关闭摄像头';
+        btnCapture.disabled = false;
+        cameraTip.textContent = '摄像头已打开，点“拍照”截取当前画面。';
+      })
+      .catch(function (err) {
+        alert('摄像头打开失败：' + err.message);
+      });
+  });
+
+  btnCapture.addEventListener('click', function () {
+    if (!stream) return;
+    var width = video.videoWidth || 640;
+    var height = video.videoHeight || 480;
+    canvas.width = width;
+    canvas.height = height;
+    canvas.getContext('2d').drawImage(video, 0, 0, width, height);
+    state.dataUrl = canvas.toDataURL('image/jpeg', 0.92);
+    state.file = null;
+    showPreview(state.dataUrl);
+    setStatus('已拍照');
+    enablePredict(true);
+  });
+
+  function renderProbs(probs) {
+    probList.innerHTML = '';
+    probs.slice(0, 3).forEach(function (item) {
+      var row = document.createElement('div');
+      row.className = 'prob-row';
+      row.innerHTML = '<span>' + item.name + '</span>' +
+        '<div class="bar"><i style="width:' + item.value + '%"></i></div>' +
+        '<b>' + item.value.toFixed(2) + '%</b>';
+      probList.appendChild(row);
+    });
+  }
+
+  btnPredict.addEventListener('click', function () {
+    if (!state.file && !state.dataUrl) {
+      alert('请先选择图片或拍照');
+      return;
+    }
+
+    var form = new FormData();
+    form.append('mode', modeSelect.value);
+    if (state.file) {
+      form.append('image', state.file);
+    } else {
+      form.append('image_data', state.dataUrl);
+    }
+
+    btnPredict.disabled = true;
+    btnPredict.textContent = '识别中...';
+    setStatus('正在识别...');
+
+    fetch(window.STATIONERY.predictUrl, { method: 'POST', body: form })
+      .then(function (r) { return r.json(); })
+      .then(function (data) {
+        if (!data.ok) {
+          alert(data.error || '识别失败');
+          setStatus('识别失败');
+          return;
+        }
+        resultCard.classList.remove('empty');
+        resultClass.textContent = data['class'];
+        resultMeta.textContent = '置信度 ' + data.confidence + '% · ' + data.mode_label;
+        renderProbs(data.probs);
+        setStatus('识别完成');
+      })
+      .catch(function (err) {
+        alert('请求失败：' + err.message);
+        setStatus('请求失败');
+      })
+      .finally(function () {
+        btnPredict.disabled = false;
+        btnPredict.textContent = '开始识别';
+      });
+  });
+})();

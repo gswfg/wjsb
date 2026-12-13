@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}反馈 · 文具图像识别{% endblock %}
+{% block content %}
+<div class="page-head"><h2>意见反馈</h2></div>
+
+<div class="grid-2">
+  <section class="card">
+    <h3>提交反馈</h3>
+    <form method="post">
+      <label>反馈内容
+        <textarea name="content" rows="6" required minlength="2"
+                  placeholder="识别不准、功能建议、页面问题都可以写在这里"></textarea>
+      </label>
+      <button class="btn primary" type="submit">提交</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h3>我的反馈记录</h3>
+    {% if items %}
+      <ul class="list">
+        {% for item in items %}
+          <li>
+            <span class="tag {{ 'ok' if item.status == '已处理' else '' }}">{{ item.status }}</span>
+            {{ item.content }}
+            <small class="muted">{{ item.created_at }}</small>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">还没有提交过反馈</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

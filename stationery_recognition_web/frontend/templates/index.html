@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+{% block title %}识别 · 文具图像识别{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>文具识别</h2>
+  <div class="chips">
+    {% if model_info.teacher %}
+      <span class="chip">教师模型 {{ '%.2f' % (model_info.teacher.accuracy * 100) if model_info.teacher.accuracy else '?' }}%</span>
+    {% endif %}
+    {% if model_info.student %}
+      <span class="chip">学生模型 {{ '%.2f' % (model_info.student.accuracy * 100) if model_info.student.accuracy else '?' }}%</span>
+    {% endif %}
+    <span class="chip">CPU 推理</span>
+  </div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h3>第一步：提供图片</h3>
+
+    <div id="dropZone" class="drop-zone">
+      <p>拖拽图片到这里，或</p>
+      <button class="btn" type="button" id="btnChoose">选择本地图片</button>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+      <img id="previewImg" class="preview" alt="" style="display:none">
+    </div>
+
+    <div class="camera-box">
+      <video id="video" autoplay playsinline style="display:none"></video>
+      <canvas id="canvas" style="display:none"></canvas>
+      <div class="row">
+        <button class="btn" type="button" id="btnCamera">打开摄像头</button>
+        <button class="btn" type="button" id="btnCapture" disabled>拍照</button>
+      </div>
+      <p class="muted" id="cameraTip">摄像头打开后点“拍照”，画面会作为待识别图片。</p>
+    </div>
+
+    <h3>第二步：选择模型并识别</h3>
+    <div class="row">
+      <select id="modeSelect" class="select">
+        {% for key, label in modes.items() %}
+          <option value="{{ key }}" {% if key == default_mode %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn primary" type="button" id="btnPredict" disabled>开始识别</button>
+    </div>
+    <p class="muted" id="statusText">状态：未选择图片</p>
+  </section>
+
+  <section class="card">
+    <h3>识别结果</h3>
+    <div id="resultCard" class="result-card empty">
+      <div id="resultClass">无</div>
+      <div id="resultMeta" class="muted">尚未执行预测</div>
+    </div>
+    <div id="probList" class="prob-list"></div>
+
+    <h3 class="mt">最近记录</h3>
+    <div id="recentBox" class="recent-list">
+      {% for item in recent %}
+        <a class="recent-item" href="{{ url_for('history') }}">
+          <img src="{{ url_for('uploaded_file', filename=item.image) }}" alt="">
+          <span>{{ item.predicted }} · {{ '%.1f' % item.confidence }}%</span>
+          <small>{{ item.created_at }}</small>
+        </a>
+      {% else %}
+        <p class="muted">还没有识别记录</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.STATIONERY = { predictUrl: "{{ url_for('api_predict') }}" };
+</script>
+{% endblock %}

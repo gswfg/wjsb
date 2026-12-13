@@ -1,0 +1,264 @@
+{% extends 'base.html' %}
+{% block title %}管理后台 · 文具图像识别{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>管理后台</h2>
+  <span class="chip">admin</span>
+</div>
+
+<div class="admin-layout">
+  <aside class="admin-nav">
+    <a class="{{ 'active' if tab == 'dashboard' }}" href="{{ url_for('admin_dashboard') }}">📊 数据看板</a>
+    <a class="{{ 'active' if tab == 'users' }}" href="{{ url_for('admin_users') }}">👤 用户管理</a>
+    <a class="{{ 'active' if tab == 'records' }}" href="{{ url_for('admin_records') }}">📝 识别记录</a>
+    <a class="{{ 'active' if tab == 'models' }}" href="{{ url_for('admin_models') }}">🤖 模型管理</a>
+    <a class="{{ 'active' if tab == 'feedback' }}" href="{{ url_for('admin_feedback') }}">💬 反馈管理</a>
+    <a class="{{ 'active' if tab == 'logs' }}" href="{{ url_for('admin_logs') }}">📜 操作日志</a>
+  </aside>
+
+  <section class="admin-main">
+    {% if tab == 'dashboard' %}
+      <div class="stat-grid">
+        <div class="stat"><b>{{ users_count }}</b><span>注册用户</span></div>
+        <div class="stat"><b>{{ records_count }}</b><span>识别总数</span></div>
+        <div class="stat"><b>{{ today_count }}</b><span>今日识别</span></div>
+        <div class="stat"><b>{{ feedback_count }}</b><span>待处理反馈</span></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <h3>类别分布</h3>
+          {% if distribution %}
+            {% set total = distribution | sum(attribute='c') %}
+            {% for item in distribution %}
+              <div class="bar-row">
+                <span>{{ item.predicted }}</span>
+                <div class="bar"><i style="width: {{ (item.c / total * 100) | round(1) }}%"></i></div>
+                <b>{{ item.c }}</b>
+              </div>
+            {% endfor %}
+          {% else %}
+            <p class="muted">暂无数据</p>
+          {% endif %}
+        </div>
+
+        <div class="card">
+          <h3>模型状态</h3>
+          {% for key, label in [('teacher', '教师模型'), ('student', '学生模型')] %}
+            {% set info = model_info[key] %}
+            <div class="model-line">
+              <b>{{ label }}：</b>
+              {% if info %}
+                准确率 {{ '%.2f' % (info.accuracy * 100) if info.accuracy else '?' }}% ·
+                {{ info.file_size }}MB · {{ info.updated_at }}
+              {% else %}
+                <span class="muted">未找到模型文件</span>
+              {% endif %}
+            </div>
+          {% endfor %}
+          <p class="muted">当前默认模式：{{ mode_labels.get(default_mode, default_mode) }}</p>
+        </div>
+      </div>
+
+      <div class="card">
+        <h3>最近识别</h3>
+        <table class="table">
+          <thead><tr><th>用户</th><th>模式</th><th>结果</th><th>置信度</th><th>时间</th></tr></thead>
+          <tbody>
+          {% for item in recent %}
+            <tr>
+              <td>{{ item.username }}</td>
+              <td>{{ mode_labels.get(item.mode, item.mode) }}</td>
+              <td><b>{{ item.predicted }}</b></td>
+              <td>{{ '%.2f' % item.confidence }}%</td>
+              <td class="muted">{{ item.created_at }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="muted">暂无记录</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+    {% elif tab == 'users' %}
+      <div class="card">
+        <form class="row" method="get" action="{{ url_for('admin_users') }}">
+          <input class="input" type="text" name="q" value="{{ keyword }}" placeholder="按用户名搜索">
+          <button class="btn" type="submit">搜索</button>
+        </form>
+
+        <table class="table">
+          <thead><tr><th>ID</th><th>用户名</th><th>角色</th><th>状态</th><th>注册时间</th><th>操作</th></tr></thead>
+          <tbody>
+          {% for item in users %}
+            <tr>
+              <td>{{ item.id }}</td>
+              <td>{{ item.username }}</td>
+              <td>{{ '管理员' if item.role == 'admin' else '用户' }}</td>
+              <td>
+                <span class="tag {{ 'ok' if item.is_active else 'off' }}">
+                  {{ '正常' if item.is_active else '已禁用' }}
+                </span>
+              </td>
+              <td class="muted">{{ item.created_at }}</td>
+              <td class="actions">
+                <form method="post" action="{{ url_for('admin_user_action', user_id=item.id, action='toggle') }}">
+                  <button class="btn tiny" type="submit">{{ '禁用' if item.is_active else '启用' }}</button>
+                </form>
+                <form method="post" action="{{ url_for('admin_user_action', user_id=item.id, action='reset') }}">
+                  <button class="btn tiny" type="submit">重置密码</button>
+                </form>
+                <form method="post" action="{{ url_for('admin_user_action', user_id=item.id, action='delete') }}"
+                      onsubmit="return confirm('删除用户会同时删除其识别记录，确定吗？');">
+                  <button class="btn tiny danger" type="submit">删除</button>
+                </form>
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+    {% elif tab == 'records' %}
+      <div class="card">
+        <div class="row space-between">
+          <form class="row" method="get" action="{{ url_for('admin_records') }}">
+            <select class="select" name="predicted">
+              <option value="">全部类别</option>
+              {% for c in classes %}
+                <option value="{{ c }}" {{ 'selected' if c == predicted }}>{{ c }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn" type="submit">筛选</button>
+          </form>
+          <a class="btn" href="{{ url_for('admin_export') }}">导出 CSV</a>
+        </div>
+
+        <table class="table">
+          <thead><tr><th>ID</th><th>图片</th><th>用户</th><th>模式</th><th>结果</th><th>置信度</th><th>时间</th></tr></thead>
+          <tbody>
+          {% for item in records %}
+            <tr>
+              <td>{{ item.id }}</td>
+              <td><img class="thumb" src="{{ url_for('uploaded_file', filename=item.image) }}" alt=""></td>
+              <td>{{ item.username }}</td>
+              <td>{{ mode_labels.get(item.mode, item.mode) }}</td>
+              <td><b>{{ item.predicted }}</b></td>
+              <td>{{ '%.2f' % item.confidence }}%</td>
+              <td class="muted">{{ item.created_at }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="7" class="muted">暂无记录</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+
+        <div class="pager">
+          {% if page > 1 %}
+            <a class="btn tiny" href="{{ url_for('admin_records', page=page-1, predicted=predicted) }}">上一页</a>
+          {% endif %}
+          <span class="muted">第 {{ page }} / {{ pages }} 页（共 {{ total }} 条）</span>
+          {% if page < pages %}
+            <a class="btn tiny" href="{{ url_for('admin_records', page=page+1, predicted=predicted) }}">下一页</a>
+          {% endif %}
+        </div>
+      </div>
+
+    {% elif tab == 'models' %}
+      <div class="grid-2">
+        <div class="card">
+          <h3>当前模型</h3>
+          {% for key, label in [('teacher', '教师模型'), ('student', '学生模型')] %}
+            {% set info = model_info[key] %}
+            <div class="model-box">
+              <b>{{ label }}</b>
+              {% if info %}
+                <p>准确率：{{ '%.2f' % (info.accuracy * 100) if info.accuracy else '?' }}%</p>
+                <p>类别：{{ info.class_names | join('、') }}</p>
+                <p>文件大小：{{ info.file_size }} MB</p>
+                <p>更新时间：{{ info.updated_at }}</p>
+                <p class="muted">{{ info.path }}</p>
+              {% else %}
+                <p class="muted">未找到模型文件</p>
+              {% endif %}
+            </div>
+          {% endfor %}
+        </div>
+
+        <div class="card">
+          <h3>默认预测模式</h3>
+          <form method="post" action="{{ url_for('admin_default_mode') }}" class="form-narrow">
+            <select class="select" name="mode">
+              {% for key, label in mode_labels.items() %}
+                <option value="{{ key }}" {{ 'selected' if key == default_mode }}>{{ label }}</option>
+              {% endfor %}
+            </select>
+            <button class="btn primary" type="submit">保存</button>
+          </form>
+
+          <h3 class="mt">上传新模型</h3>
+          <form method="post" action="{{ url_for('admin_upload_model') }}"
+                enctype="multipart/form-data" class="form-narrow">
+            <select class="select" name="role">
+              <option value="teacher">替换教师模型</option>
+              <option value="student">替换学生模型</option>
+            </select>
+            <input class="input" type="file" name="model_file" accept=".pth" required>
+            <button class="btn" type="submit">上传并生效</button>
+          </form>
+          <p class="muted">上传后自动重新加载，无需重启服务。</p>
+        </div>
+      </div>
+
+    {% elif tab == 'feedback' %}
+      <div class="card">
+        <h3>用户反馈</h3>
+        <table class="table">
+          <thead><tr><th>ID</th><th>用户</th><th>内容</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
+          <tbody>
+          {% for item in items %}
+            <tr>
+              <td>{{ item.id }}</td>
+              <td>{{ item.username }}</td>
+              <td>{{ item.content }}</td>
+              <td><span class="tag {{ 'ok' if item.status == '已处理' else '' }}">{{ item.status }}</span></td>
+              <td class="muted">{{ item.created_at }}</td>
+              <td>
+                {% if item.status != '已处理' %}
+                  <form method="post" action="{{ url_for('admin_feedback_done', feedback_id=item.id) }}">
+                    <button class="btn tiny" type="submit">标记已处理</button>
+                  </form>
+                {% endif %}
+              </td>
+            </tr>
+          {% else %}
+            <tr><td colspan="6" class="muted">暂无反馈</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+
+    {% elif tab == 'logs' %}
+      <div class="card">
+        <h3>操作日志（最近 200 条）</h3>
+        <table class="table">
+          <thead><tr><th>ID</th><th>用户</th><th>操作</th><th>详情</th><th>时间</th></tr></thead>
+          <tbody>
+          {% for item in logs %}
+            <tr>
+              <td>{{ item.id }}</td>
+              <td>{{ item.username or '系统' }}</td>
+              <td>{{ item.action }}</td>
+              <td class="muted">{{ item.detail }}</td>
+              <td class="muted">{{ item.created_at }}</td>
+            </tr>
+          {% else %}
+            <tr><td colspan="5" class="muted">暂无日志</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
