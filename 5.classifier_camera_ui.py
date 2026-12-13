@@ -135,6 +135,21 @@ def load_user_info(path=USER_INFO_PATH):
     return users
 
 
+def open_camera_device():
+    """依次尝试索引 0~2 与 DSHOW/MSMF 后端，返回 (cap, index)"""
+    for index in (0, 1, 2):
+        for backend in (cv2.CAP_DSHOW, cv2.CAP_MSMF, cv2.CAP_ANY):
+            cap = cv2.VideoCapture(index, backend)
+            if cap.isOpened():
+                for _ in range(5):
+                    ok, _frame = cap.read()
+                    if ok:
+                        return cap, index
+                    time.sleep(0.1)
+            cap.release()
+    return None, -1
+
+
 class LoginWindow:
     def __init__(self, root):
         self.root = root
@@ -319,16 +334,20 @@ class ClassifierApp:
         if self.is_camera_open:
             return
 
-        cap = cv2.VideoCapture(0)
-        if not cap.isOpened():
-            cap.release()
-            messagebox.showerror('错误', '摄像头打开失败，请检查设备是否被占用')
+        cap, index = open_camera_device()
+        if cap is None:
+            messagebox.showerror(
+                '错误',
+                '摄像头打开失败，请依次检查：\n'
+                '1) Windows 设置 → 隐私和安全性 → 相机，允许桌面应用访问\n'
+                '2) 关闭占用摄像头的程序（相机、腾讯会议、浏览器视频等）\n'
+                '3) 笔记本可能有多个摄像头，索引不是 0，程序已自动尝试 0~2')
             return
 
         self.cap = cap
         self.is_camera_open = True
         self.frame_count = 0
-        self.status_label.config(text='状态：摄像头已打开')
+        self.status_label.config(text=f'状态：摄像头已打开（索引 {index}）')
         self.update_camera()
 
     def update_camera(self):
