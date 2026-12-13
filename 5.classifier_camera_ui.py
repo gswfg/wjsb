@@ -223,10 +223,14 @@ class ClassifierApp:
     def build_ui(self):
         tk.Label(self.root, text='文具图像分类器', font=('SimHei', 18, 'bold')).pack(pady=8)
 
-        self.preview_label = tk.Label(self.root, text='未选择图片 / 未打开摄像头',
-                                      bg='#f0f0f0', width=640, height=360,
-                                      relief=tk.SUNKEN)
-        self.preview_label.pack(padx=16, pady=6)
+        self.preview_frame = tk.Frame(self.root, width=680, height=360, bg='#f0f0f0',
+                                      relief=tk.SUNKEN, borderwidth=2)
+        self.preview_frame.pack(padx=16, pady=6)
+        self.preview_frame.pack_propagate(False)
+
+        self.preview_label = tk.Label(self.preview_frame, text='未选择图片 / 未打开摄像头',
+                                      bg='#f0f0f0', font=('SimHei', 12))
+        self.preview_label.pack(expand=True)
 
         self.status_label = tk.Label(self.root, text='状态：未选择图片 / 未打开摄像头',
                                      font=('SimHei', 11), fg='#555555')
@@ -327,7 +331,7 @@ class ClassifierApp:
 
     def show_image(self, image):
         display = image.copy()
-        display.thumbnail((700, 340))
+        display.thumbnail((660, 330))
         photo = ImageTk.PhotoImage(display)
         self.preview_label.config(image=photo, text='')
         self.preview_label.photo = photo
