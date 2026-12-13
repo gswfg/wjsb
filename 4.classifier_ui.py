@@ -14,6 +14,7 @@ FALLBACK_CLASSES = ['尺子', '本子', '杯子', '橡皮', '笔', '订书机']
 MODEL_CHOICES = [
     ('四层 CNN（128）', 'models/stationery_classification_model.pth'),
     ('ResNet18（224）', 'models/resnet18_stationery_model.pth'),
+    ('ResNet18 学生（224）', 'models/distilled_resnet18_model.pth'),
 ]
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')

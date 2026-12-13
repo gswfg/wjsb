@@ -28,6 +28,7 @@ MODEL_FILES = {
     'cnn': ('四层 CNN（教师）', 'stationery_classification_model.pth'),
     'student': ('四层 CNN（学生）', 'distilled_stationery_model.pth'),
     'resnet': ('ResNet18（教师）', 'resnet18_stationery_model.pth'),
+    'resnet_student': ('ResNet18（学生）', 'distilled_resnet18_model.pth'),
 }
 
 
@@ -164,7 +165,7 @@ class Predictor:
 
         with torch.no_grad():
             if mode == 'ensemble':
-                weights = {'cnn': 0.2, 'student': 0.2, 'resnet': 0.6}
+                weights = {'cnn': 0.05, 'student': 0.05, 'resnet': 0.6, 'resnet_student': 0.3}
                 available = {k: weights.get(k, 0) for k in entries}
                 weight_sum = sum(available.values()) or 1.0
                 logits = None

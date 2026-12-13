@@ -21,13 +21,15 @@ MODEL_FILES = {
     'cnn': ('四层 CNN（教师）', 'models/stationery_classification_model.pth'),
     'student': ('四层 CNN（学生）', 'models/distilled_stationery_model.pth'),
     'resnet': ('ResNet18（教师）', 'models/resnet18_stationery_model.pth'),
+    'resnet_student': ('ResNet18（学生）', 'models/distilled_resnet18_model.pth'),
 }
 
 MODE_LABELS = {
     'cnn': '四层 CNN（教师）',
     'student': '四层 CNN（学生）',
     'resnet': 'ResNet18（教师）',
-    'ensemble': '三模型集成',
+    'resnet_student': 'ResNet18（学生）',
+    'ensemble': '四模型集成',
 }
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -187,7 +189,7 @@ def predict_by_mode(frame, mode, models_dict, class_names, device=DEVICE):
 
     with torch.no_grad():
         if mode == 'ensemble':
-            weights = {'cnn': 0.2, 'student': 0.2, 'resnet': 0.6}
+            weights = {'cnn': 0.05, 'student': 0.05, 'resnet': 0.6, 'resnet_student': 0.3}
             available = {k: weights.get(k, 0) for k in models_dict}
             weight_sum = sum(available.values()) or 1.0
             total = None
@@ -244,7 +246,7 @@ def evaluate_all(models_dict, class_names, data_dir='./stationery_images_split')
         logits = None
         with torch.no_grad():
             if mode == 'ensemble':
-                weights = {'cnn': 0.2, 'student': 0.2, 'resnet': 0.6}
+                weights = {'cnn': 0.05, 'student': 0.05, 'resnet': 0.6, 'resnet_student': 0.3}
                 available = {k: weights.get(k, 0) for k in models_dict}
                 weight_sum = sum(available.values()) or 1.0
                 for key, entry in models_dict.items():

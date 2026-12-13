@@ -16,9 +16,12 @@ models/*.pth
 !models/stationery_classification_model.pth
 !models/distilled_stationery_model.pth
 !models/resnet18_stationery_model.pth
+!models/distilled_resnet18_model.pth
 
 # 日志与临时文件
 *.log
+*_log.txt
+*log.txt
 backend/data/
 stationery_recognition_web/backend/data/
 *.db
@@ -28,4 +31,5 @@ stationery_recognition_web/backend/data/
 .idea/
 .vscode/
 .DS_Store
+
 

@@ -10,7 +10,8 @@
 | 四层 CNN（教师） | 128×128 | 55.08% |
 | 四层 CNN（学生，蒸馏） | 128×128 | 57.67% |
 | ResNet18（教师，迁移学习） | 224×224 | **89.63%** |
-| 三模型加权集成 | — | 89.42% |
+| ResNet18（学生，蒸馏） | 224×224 | 89.20% |
+| 四模型加权集成 | — | **89.63%** |
 
 ## 分类类别
 
@@ -27,6 +28,7 @@ wj_recognition/
 ├── 4.classifier_ui.py            # 桌面版：本地图片（可切模型）
 ├── 5.classifier_camera_ui.py     # 桌面版：摄像头 + 拍照（可切模型）
 ├── 6.distillation_cnn.py         # 四层 CNN 知识蒸馏
+├── 6.distillation_resnet18.py    # ResNet18 知识蒸馏
 ├── 7.distillation_predictor.py   # 四种模式预测（CNN/学生/ResNet/集成）
 ├── single_data_download.py       # 单类别爬虫
 ├── user_info.txt                 # 桌面端账号
@@ -34,7 +36,8 @@ wj_recognition/
 ├── models/
 │   ├── stationery_classification_model.pth   # 四层 CNN 教师
 │   ├── distilled_stationery_model.pth        # 四层 CNN 学生
-│   └── resnet18_stationery_model.pth         # ResNet18
+│   ├── resnet18_stationery_model.pth         # ResNet18 教师
+│   └── distilled_resnet18_model.pth          # ResNet18 学生
 ├── images/                       # 演示图片
 ├── stationery_recognition_web/   # Web 版
 │   ├── backend/                  # Flask 后端（app.py / db.py / predictor.py）
@@ -60,6 +63,7 @@ python 2.split_data.py           # 清洗并划分训练/测试集
 python 3.train_cnn.py            # 训练四层 CNN（约 7 分钟）
 python 6.distillation_cnn.py     # 蒸馏四层 CNN 学生（约 17 分钟）
 python 3.train_resnet18.py       # 训练 ResNet18（约 6 分钟）
+python 6.distillation_resnet18.py  # ResNet18 蒸馏（约 10 分钟）
 
 python 4.classifier_ui.py        # 桌面界面（下拉切换两套模型）
 python 5.classifier_camera_ui.py
@@ -85,7 +89,7 @@ cd stationery_recognition_web\backend
 
 - 注册 / 登录 / 退出
 - 拖拽上传、本地选图、摄像头拍照
-- 四种预测模式：四层 CNN / CNN 学生 / ResNet18 / 三模型集成
+- 五种预测模式：四层 CNN / CNN 学生 / ResNet18 / ResNet18 学生 / 四模型集成
 - 结果：类别、置信度、Top-3 概率条
 - 识别历史：缩略图、分页、删除、类别统计
 - 个人中心：修改密码、识别统计、我的反馈
