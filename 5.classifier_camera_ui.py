@@ -13,8 +13,9 @@ import tkinter as tk
 from tkinter import filedialog, messagebox, ttk
 
 MODEL_CHOICES = [
-    ('四层 CNN（128）', 'models/stationery_classification_model.pth'),
-    ('ResNet18（224）', 'models/resnet18_stationery_model.pth'),
+    ('四层 CNN 教师（128）', 'models/stationery_classification_model.pth'),
+    ('四层 CNN 学生（128）', 'models/distilled_stationery_model.pth'),
+    ('ResNet18 教师（224）', 'models/resnet18_stationery_model.pth'),
     ('ResNet18 学生（224）', 'models/distilled_resnet18_model.pth'),
 ]
 USER_INFO_PATH = 'user_info.txt'

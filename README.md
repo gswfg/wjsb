@@ -1,4 +1,4 @@
-# 文具图像分类系统（stationery_recognition）
+﻿# 文具图像分类系统（stationery_recognition）
 
 基于 PyTorch 的文具图像分类项目：爬虫采集 → 清洗划分 → CNN 训练 → 知识蒸馏 →
 桌面界面 / 摄像头识别 / Web 端（用户 + 管理员）。
@@ -65,7 +65,7 @@ python 6.distillation_cnn.py     # 蒸馏四层 CNN 学生（约 17 分钟）
 python 3.train_resnet18.py       # 训练 ResNet18（约 6 分钟）
 python 6.distillation_resnet18.py  # ResNet18 蒸馏（约 10 分钟）
 
-python 4.classifier_ui.py        # 桌面界面（下拉切换两套模型）
+python 4.classifier_ui.py        # 桌面界面（下拉切换 4 个模型）
 python 5.classifier_camera_ui.py
 python 7.distillation_predictor.py
 ```
@@ -107,3 +107,4 @@ cd stationery_recognition_web\backend
 
 原始图片与划分后的数据体积较大，未纳入 Git 仓库。
 运行 `1.data_download.py` 与 `2.split_data.py` 可重新生成。
+

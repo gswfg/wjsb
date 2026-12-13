@@ -15,8 +15,9 @@ FALLBACK_CLASSES = ['尺子', '本子', '杯子', '橡皮', '笔', '订书机']
 
 # 两套模型：四层 CNN 与 ResNet18
 MODEL_CHOICES = [
-    ('四层 CNN（128）', 'models/stationery_classification_model.pth'),
-    ('ResNet18（224）', 'models/resnet18_stationery_model.pth'),
+    ('四层 CNN 教师（128）', 'models/stationery_classification_model.pth'),
+    ('四层 CNN 学生（128）', 'models/distilled_stationery_model.pth'),
+    ('ResNet18 教师（224）', 'models/resnet18_stationery_model.pth'),
     ('ResNet18 学生（224）', 'models/distilled_resnet18_model.pth'),
 ]
 
