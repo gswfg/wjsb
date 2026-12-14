@@ -189,10 +189,24 @@ def apply_theme(root):
     try:
         style = ttk.Style()
         style.theme_use('clam')
-        style.configure('TCombobox', padding=4)
+        style.configure('TCombobox', padding=6, fieldbackground='white')
         style.configure('TProgressbar', background=UI_PRIMARY)
     except Exception:
         pass
+
+    def hover_in(event, button):
+        try:
+            if str(button['state']) != 'disabled':
+                button.configure(bg=UI_PRIMARY_DARK)
+        except Exception:
+            pass
+
+    def hover_out(event, button):
+        try:
+            if str(button['state']) != 'disabled':
+                button.configure(bg=UI_PRIMARY)
+        except Exception:
+            pass
 
     def walk(widget):
         for child in widget.winfo_children():
@@ -205,8 +219,13 @@ def apply_theme(root):
                                     disabledforeground='#c7d2fe',
                                     relief='flat', bd=0, highlightthickness=0,
                                     cursor='hand2', padx=10, pady=5)
+                    child.bind('<Enter>', lambda e, b=child: hover_in(e, b))
+                    child.bind('<Leave>', lambda e, b=child: hover_out(e, b))
                 elif cls == 'Label':
                     child.configure(bg=UI_BG)
+                    font = str(child.cget('font'))
+                    if '16' in font or '18' in font:
+                        child.configure(fg=UI_PRIMARY_DARK)
                 elif cls == 'Frame':
                     child.configure(bg=UI_BG)
             except Exception:

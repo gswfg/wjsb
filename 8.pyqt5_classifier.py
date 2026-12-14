@@ -256,6 +256,7 @@ class MainWindow(QMainWindow):
 
     def build_ui(self):
         central = QWidget()
+        central.setObjectName('central')
         self.setCentralWidget(central)
         layout = QVBoxLayout(central)
 
@@ -468,12 +469,21 @@ class MainWindow(QMainWindow):
 def main():
     app = QApplication([])
     app.setStyleSheet('''
-        QWidget { font-family: "Microsoft YaHei"; font-size: 13px; }
-        QPushButton { padding: 7px 16px; border-radius: 6px; border: 1px solid #c7d2fe;
-                      background: #eef2ff; color: #1e3a8a; }
-        QPushButton:hover { background: #e0e7ff; }
-        QPushButton:disabled { color: #999999; background: #f3f4f6; }
-        QLineEdit, QComboBox { padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px; }
+        QWidget { font-family: "Microsoft YaHei"; font-size: 13px; color: #1e293b; }
+        QWidget#central { background: qlineargradient(x1:0, y1:0, x2:1, y2:1,
+                          stop:0 #f8faff, stop:0.5 #eef2ff, stop:1 #e0e7ff); }
+        QLabel { color: #1e293b; }
+        QPushButton { padding: 8px 18px; border-radius: 16px; border: none;
+                      background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                                  stop:0 #4f46e5, stop:1 #7c3aed);
+                      color: white; font-weight: bold; }
+        QPushButton:hover { background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+                                  stop:0 #4338ca, stop:1 #6d28d9); }
+        QPushButton:disabled { background: #cbd5e1; color: #f1f5f9; }
+        QLineEdit, QComboBox { padding: 7px; border: 1.5px solid #cbd5e1;
+                               border-radius: 8px; background: white; }
+        QLineEdit:focus, QComboBox:focus { border-color: #6366f1; }
+        QComboBox QAbstractItemView { background: white; selection-background-color: #e0e7ff; }
     ''')
 
     login = LoginDialog()
