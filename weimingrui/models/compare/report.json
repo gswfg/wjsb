@@ -1,0 +1,37 @@
+{
+  "note": "老师要求：ResNet18 + 至少两个模型对比",
+  "dataset": {
+    "train": "见 2.split_data.py",
+    "classes": [
+      "剪刀",
+      "尺子",
+      "橡皮",
+      "笔记本",
+      "钢笔"
+    ],
+    "img_size": 128
+  },
+  "models": {
+    "stationery_cnn": {
+      "label": "StationeryCNN(从零)",
+      "best_accuracy": 0.4782608695652174,
+      "best_epoch": 4,
+      "seconds": 41.299811124801636,
+      "final_test_acc": 0.45217391304347826
+    },
+    "alexnet": {
+      "label": "AlexNet(预训练微调)",
+      "best_accuracy": 0.7739130434782608,
+      "best_epoch": 9,
+      "seconds": 78.49673676490784,
+      "final_test_acc": 0.7565217391304347
+    },
+    "resnet18": {
+      "label": "ResNet18(预训练微调)",
+      "best_accuracy": 0.8347826086956521,
+      "best_epoch": 5,
+      "seconds": 80.24781250953674,
+      "final_test_acc": 0.8173913043478261
+    }
+  }
+}
