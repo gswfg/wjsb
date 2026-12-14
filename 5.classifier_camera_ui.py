@@ -287,6 +287,7 @@ class ClassifierApp:
 
         self.cap = None
         self.is_camera_open = False
+        self._camera_token = 0
         self.current_frame = None
         self.current_image = None
         self.frame_count = 0
@@ -434,6 +435,7 @@ class ClassifierApp:
         self.cap = cap
         self.is_camera_open = True
         self.frame_count = 0
+        self._camera_token += 1
         self.status_label.config(text=f'状态：摄像头已打开（索引 {index}）')
         self.update_camera()
 
@@ -456,17 +458,27 @@ class ClassifierApp:
         if self.frame_count % 10 == 0:
             self.predict_and_show(image, update_image=False)
 
-        self.root.after(30, self.update_camera)
+        # 只有同一个摄像头会话才继续刷新，避免关闭后残留回调
+        if self.is_camera_open and self.cap is not None:
+            self.root.after(30, self.update_camera)
 
     def close_camera(self):
         self.is_camera_open = False
-        if self.cap is not None:
-            self.cap.release()
-            self.cap = None
+        self._camera_token += 1
+        cap = self.cap
+        self.cap = None
+        if cap is not None:
+            try:
+                cap.release()
+            except Exception:
+                pass
         self.current_frame = None
-        self.status_label.config(text='状态：摄像头已关闭')
-        self.preview_label.config(image='', text='未选择图片 / 未打开摄像头')
-        self.preview_label.photo = None
+        try:
+            self.status_label.config(text='状态：摄像头已关闭')
+            self.preview_label.config(image='', text='未选择图片 / 未打开摄像头')
+            self.preview_label.photo = None
+        except Exception:
+            pass
 
     def take_snapshot(self):
         if not self.is_camera_open or self.current_frame is None:

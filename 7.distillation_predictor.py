@@ -600,12 +600,19 @@ class DistillationPredictorApp:
 
     def close_camera(self):
         self.is_camera_open = False
-        if self.cap is not None:
-            self.cap.release()
-            self.cap = None
-        self.status_label.config(text='状态：摄像头已关闭')
-        self.display_label.config(image='', text='未选择图片 / 未打开摄像头')
-        self.display_label.photo = None
+        cap = self.cap
+        self.cap = None
+        if cap is not None:
+            try:
+                cap.release()
+            except Exception:
+                pass
+        try:
+            self.status_label.config(text='状态：摄像头已关闭')
+            self.display_label.config(image='', text='未选择图片 / 未打开摄像头')
+            self.display_label.photo = None
+        except Exception:
+            pass
 
     def take_snapshot(self):
         if self.current_frame is None:
