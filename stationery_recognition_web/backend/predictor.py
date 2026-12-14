@@ -29,6 +29,8 @@ MODEL_FILES = {
     'student': ('四层 CNN（学生）', 'distilled_stationery_model.pth'),
     'resnet': ('ResNet18（教师）', 'resnet18_stationery_model.pth'),
     'resnet_student': ('ResNet18（学生）', 'distilled_resnet18_model.pth'),
+    'alexnet': ('AlexNet（教师）', 'alexnet_stationery_model.pth'),
+    'alexnet_student': ('AlexNet（学生）', 'distilled_alexnet_model.pth'),
 }
 
 
@@ -79,14 +81,29 @@ class StationeryResNet(nn.Module):
         return self.backbone(x)
 
 
+class StationeryAlexNet(nn.Module):
+    """AlexNet（与 3.train_alexnet.py 一致）"""
+
+    def __init__(self, num_classes=6):
+        super(StationeryAlexNet, self).__init__()
+        self.backbone = models.alexnet(weights=None)
+        self.backbone.classifier[6] = nn.Linear(
+            self.backbone.classifier[6].in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
 def build_model(arch, num_classes):
     if arch == 'resnet18':
         return StationeryResNet(num_classes)
+    if arch == 'alexnet':
+        return StationeryAlexNet(num_classes)
     return StationeryCNN(num_classes)
 
 
 def transform_for(arch):
-    return RESNET_TRANSFORM if arch == 'resnet18' else CNN_TRANSFORM
+    return RESNET_TRANSFORM if arch in ('resnet18', 'alexnet') else CNN_TRANSFORM
 
 
 class Predictor:
@@ -165,7 +182,8 @@ class Predictor:
 
         with torch.no_grad():
             if mode == 'ensemble':
-                weights = {'cnn': 0.05, 'student': 0.05, 'resnet': 0.6, 'resnet_student': 0.3}
+                weights = {'cnn': 0.0, 'student': 0.0, 'resnet': 0.4,
+                  'resnet_student': 0.1, 'alexnet': 0.0, 'alexnet_student': 0.1}
                 available = {k: weights.get(k, 0) for k in entries}
                 weight_sum = sum(available.values()) or 1.0
                 logits = None

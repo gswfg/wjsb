@@ -39,7 +39,9 @@ MODE_LABELS = {
     'student': '四层 CNN（学生）',
     'resnet': 'ResNet18（教师）',
     'resnet_student': 'ResNet18（学生）',
-    'ensemble': '四模型集成',
+    'alexnet': 'AlexNet（教师）',
+    'alexnet_student': 'AlexNet（学生）',
+    'ensemble': '六模型集成',
 }
 
 
@@ -444,6 +446,8 @@ def admin_upload_model():
         'student': 'distilled_stationery_model.pth',
         'resnet': 'resnet18_stationery_model.pth',
         'resnet_student': 'distilled_resnet18_model.pth',
+        'alexnet': 'alexnet_stationery_model.pth',
+        'alexnet_student': 'distilled_alexnet_model.pth',
     }
     filename = filename_map.get(role, 'stationery_classification_model.pth')
     os.makedirs(MODEL_DIR, exist_ok=True)
