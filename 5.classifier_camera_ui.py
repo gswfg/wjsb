@@ -19,6 +19,8 @@ MODEL_CHOICES = [
     ('ResNet18 学生（224）', 'models/distilled_resnet18_model.pth'),
     ('AlexNet 教师（224）', 'models/alexnet_stationery_model.pth'),
     ('AlexNet 学生（224）', 'models/distilled_alexnet_model.pth'),
+    ('ResNet50 微调（224）', 'models/resnet50_stationery_model.pth'),
+    ('ResNet50 从零（224）', 'models/resnet50_scratch_stationery_model.pth'),
 ]
 USER_INFO_PATH = 'user_info.txt'
 FALLBACK_CLASSES = ['尺子', '本子', '杯子', '橡皮', '笔', '订书机']
@@ -87,6 +89,18 @@ class StationeryResNet(nn.Module):
         return self.backbone(x)
 
 
+class StationeryResNet50(nn.Module):
+    """ResNet50（与 3.train_resnet50_*.py 一致）"""
+
+    def __init__(self, num_classes=6):
+        super(StationeryResNet50, self).__init__()
+        self.backbone = models.resnet50(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
 class StationeryAlexNet(nn.Module):
     """AlexNet（与 3.train_alexnet.py 一致）"""
 
@@ -105,6 +119,8 @@ def build_model(arch, num_classes):
         return StationeryResNet(num_classes)
     if arch == 'alexnet':
         return StationeryAlexNet(num_classes)
+    if arch in ('resnet50', 'resnet50_scratch'):
+        return StationeryResNet50(num_classes)
     return StationeryCNN(num_classes)
 
 
@@ -320,7 +336,7 @@ class ClassifierApp:
             self.snapshot_button.config(state=tk.NORMAL)
 
     def _transform(self):
-        return RESNET_TRANSFORM if self.arch in ('resnet18', 'alexnet') else PREDICT_TRANSFORM
+        return PREDICT_TRANSFORM if self.arch == 'cnn' else RESNET_TRANSFORM
 
     # ---------- 本地图片 ----------
     def choose_image(self):

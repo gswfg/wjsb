@@ -15,7 +15,7 @@
 | AlexNet（学生，蒸馏） | 224×224 | 81.21% |
 | ResNet50（从零训练，6 epoch） | 224×224 | 40.60% |
 | ResNet50（ImageNet 预训练微调，6 epoch） | 224×224 | 90.50% |
-| 六模型加权集成 | — | **90.50%** |
+| 八模型加权集成 | — | **93.09%** |
 
 ## 分类类别
 
@@ -37,8 +37,8 @@ wj_recognition/
 ├── 6.distillation_cnn.py         # 四层 CNN 知识蒸馏
 ├── 6.distillation_resnet18.py    # ResNet18 知识蒸馏
 ├── 6.distillation_alexnet.py     # AlexNet 知识蒸馏
-├── 7.distillation_predictor.py   # 四种模式预测（CNN/学生/ResNet/集成）
-├── 8.pyqt5_classifier.py         # PyQt5 界面（AlexNet）
+├── 7.distillation_predictor.py   # 八模型 + 集成，九种模式预测
+├── 8.pyqt5_classifier.py         # PyQt5 界面（5 个模型可切换）
 ├── single_data_download.py       # 单类别爬虫
 ├── user_info.txt                 # 桌面端账号
 ├── 拓展.txt
@@ -83,7 +83,7 @@ python 3.train_resnet50_finetune.py  # ResNet50 预训练微调
 python 4.classifier_ui.py        # 桌面界面（下拉切换 4 个模型）
 python 5.classifier_camera_ui.py
 python 7.distillation_predictor.py
-python 8.pyqt5_classifier.py     # PyQt5 + AlexNet 界面
+python 8.pyqt5_classifier.py     # PyQt5 多模型对比界面
 ```
 
 ## Web 版
@@ -105,7 +105,7 @@ cd stationery_recognition_web\backend
 
 - 注册 / 登录 / 退出
 - 拖拽上传、本地选图、摄像头拍照
-- 七种预测模式：四层 CNN / CNN 学生 / ResNet18 / ResNet18 学生 / AlexNet / AlexNet 学生 / 六模型集成
+- 九种预测模式：四层 CNN / CNN 学生 / ResNet18 / ResNet18 学生 / AlexNet / AlexNet 学生 / ResNet50 微调 / ResNet50 从零 / 八模型集成
 - 结果：类别、置信度、Top-3 概率条
 - 识别历史：缩略图、分页、删除、类别统计
 - 个人中心：修改密码、识别统计、我的反馈

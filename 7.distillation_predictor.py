@@ -27,6 +27,8 @@ MODEL_FILES = {
     'resnet_student': ('ResNet18（学生）', 'models/distilled_resnet18_model.pth'),
     'alexnet': ('AlexNet（教师）', 'models/alexnet_stationery_model.pth'),
     'alexnet_student': ('AlexNet（学生）', 'models/distilled_alexnet_model.pth'),
+    'resnet50': ('ResNet50（微调）', 'models/resnet50_stationery_model.pth'),
+    'resnet50_scratch': ('ResNet50（从零）', 'models/resnet50_scratch_stationery_model.pth'),
 }
 
 MODE_LABELS = {
@@ -36,7 +38,9 @@ MODE_LABELS = {
     'resnet_student': 'ResNet18（学生）',
     'alexnet': 'AlexNet（教师）',
     'alexnet_student': 'AlexNet（学生）',
-    'ensemble': '六模型集成',
+    'resnet50': 'ResNet50（微调）',
+    'resnet50_scratch': 'ResNet50（从零）',
+    'ensemble': '八模型集成',
 }
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -104,6 +108,18 @@ class StationeryResNet(nn.Module):
         return self.backbone(x)
 
 
+class StationeryResNet50(nn.Module):
+    """ResNet50（与 3.train_resnet50_*.py 一致）"""
+
+    def __init__(self, num_classes=6):
+        super(StationeryResNet50, self).__init__()
+        self.backbone = models.resnet50(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
 class StationeryAlexNet(nn.Module):
     """AlexNet（与 3.train_alexnet.py 一致）"""
 
@@ -122,11 +138,13 @@ def build_model(arch, num_classes):
         return StationeryResNet(num_classes)
     if arch == 'alexnet':
         return StationeryAlexNet(num_classes)
+    if arch in ('resnet50', 'resnet50_scratch'):
+        return StationeryResNet50(num_classes)
     return StationeryCNN(num_classes)
 
 
 def transform_for(arch):
-    return RESNET_TRANSFORM if arch in ('resnet18', 'alexnet') else CNN_TRANSFORM
+    return CNN_TRANSFORM if arch == 'cnn' else RESNET_TRANSFORM
 
 
 # ==================== 工具函数 ====================
@@ -211,8 +229,9 @@ def predict_by_mode(frame, mode, models_dict, class_names, device=DEVICE):
 
     with torch.no_grad():
         if mode == 'ensemble':
-            weights = {'cnn': 0.0, 'student': 0.0, 'resnet': 0.4,
-                  'resnet_student': 0.1, 'alexnet': 0.0, 'alexnet_student': 0.1}
+            weights = {'cnn': 0.0, 'student': 0.0, 'resnet': 0.2, 'resnet_student': 0.1,
+                  'alexnet': 0.0, 'alexnet_student': 0.1, 'resnet50': 0.3,
+                  'resnet50_scratch': 0.0}
             available = {k: weights.get(k, 0) for k in models_dict}
             weight_sum = sum(available.values()) or 1.0
             total = None
@@ -269,8 +288,9 @@ def evaluate_all(models_dict, class_names, data_dir='./stationery_images_split')
         logits = None
         with torch.no_grad():
             if mode == 'ensemble':
-                weights = {'cnn': 0.0, 'student': 0.0, 'resnet': 0.4,
-                  'resnet_student': 0.1, 'alexnet': 0.0, 'alexnet_student': 0.1}
+                weights = {'cnn': 0.0, 'student': 0.0, 'resnet': 0.2, 'resnet_student': 0.1,
+                  'alexnet': 0.0, 'alexnet_student': 0.1, 'resnet50': 0.3,
+                  'resnet50_scratch': 0.0}
                 available = {k: weights.get(k, 0) for k in models_dict}
                 weight_sum = sum(available.values()) or 1.0
                 for key, entry in models_dict.items():

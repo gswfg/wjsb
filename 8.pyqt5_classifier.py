@@ -36,6 +36,7 @@ MODEL_CHOICES = [
     ('AlexNet（224）', 'models/alexnet_stationery_model.pth'),
     ('ResNet18（224）', 'models/resnet18_stationery_model.pth'),
     ('ResNet50（224）', 'models/resnet50_stationery_model.pth'),
+    ('ResNet50 从零（224）', 'models/resnet50_scratch_stationery_model.pth'),
 ]
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -130,7 +131,7 @@ def build_model(arch, num_classes):
         return StationeryAlexNet(num_classes)
     if arch == 'resnet18':
         return StationeryResNet(num_classes)
-    if arch == 'resnet50':
+    if arch in ('resnet50', 'resnet50_scratch'):
         return StationeryResNet50(num_classes)
     return StationeryCNN(num_classes)
 
