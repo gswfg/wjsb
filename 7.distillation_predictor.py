@@ -326,6 +326,49 @@ def open_camera_device():
 
 
 # ==================== 登录窗口 ====================
+
+
+# ---------- 界面主题（与网页版风格一致） ----------
+UI_BG = '#f4f6fb'
+UI_PRIMARY = '#4f46e5'
+UI_PRIMARY_DARK = '#4338ca'
+UI_TEXT = '#0f172a'
+UI_MUTED = '#64748b'
+
+
+def apply_theme(root):
+    from tkinter import ttk
+    root.configure(bg=UI_BG)
+    try:
+        style = ttk.Style()
+        style.theme_use('clam')
+        style.configure('TCombobox', padding=4)
+        style.configure('TProgressbar', background=UI_PRIMARY)
+    except Exception:
+        pass
+
+    def walk(widget):
+        for child in widget.winfo_children():
+            cls = child.winfo_class()
+            try:
+                if cls == 'Button':
+                    child.configure(bg=UI_PRIMARY, fg='white',
+                                    activebackground=UI_PRIMARY_DARK,
+                                    activeforeground='white',
+                                    disabledforeground='#c7d2fe',
+                                    relief='flat', bd=0, highlightthickness=0,
+                                    cursor='hand2', padx=10, pady=5)
+                elif cls == 'Label':
+                    child.configure(bg=UI_BG)
+                elif cls == 'Frame':
+                    child.configure(bg=UI_BG)
+            except Exception:
+                pass
+            walk(child)
+
+    walk(root)
+
+
 class LoginWindow:
     def __init__(self, root):
         self.root = root
@@ -390,6 +433,7 @@ class DistillationPredictorApp:
         self.frame_queue = queue.Queue(maxsize=1)
 
         self.build_ui()
+        apply_theme(self.root)
 
         if not self.models_dict:
             self.predict_button.config(state=tk.DISABLED)
