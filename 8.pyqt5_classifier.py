@@ -426,6 +426,10 @@ class MainWindow(QMainWindow):
             except Exception:
                 pass
         self.current_frame = None
+        # 刷新界面，避免看起来“没关掉”
+        self.status_label.setText('状态：摄像头已关闭')
+        self.preview.clear()
+        self.preview.setText('未选择图片 / 未打开摄像头')
 
     def save_current(self):
         timestamp = time.strftime('%Y%m%d_%H%M%S')
