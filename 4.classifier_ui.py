@@ -19,6 +19,8 @@ MODEL_CHOICES = [
     ('四层 CNN 学生（128）', 'models/distilled_stationery_model.pth'),
     ('ResNet18 教师（224）', 'models/resnet18_stationery_model.pth'),
     ('ResNet18 学生（224）', 'models/distilled_resnet18_model.pth'),
+    ('AlexNet 教师（224）', 'models/alexnet_stationery_model.pth'),
+    ('AlexNet 学生（224）', 'models/distilled_alexnet_model.pth'),
 ]
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -89,9 +91,24 @@ class StationeryResNet(nn.Module):
         return self.backbone(x)
 
 
+class StationeryAlexNet(nn.Module):
+    """AlexNet（与 3.train_alexnet.py 一致）"""
+
+    def __init__(self, num_classes=6):
+        super(StationeryAlexNet, self).__init__()
+        self.backbone = models.alexnet(weights=None)
+        self.backbone.classifier[6] = nn.Linear(
+            self.backbone.classifier[6].in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
 def build_model(arch, num_classes):
     if arch == 'resnet18':
         return StationeryResNet(num_classes)
+    if arch == 'alexnet':
+        return StationeryAlexNet(num_classes)
     return StationeryCNN(num_classes)
 
 
@@ -268,7 +285,7 @@ class ClassifierApp:
             self.predict_button.config(state=tk.NORMAL if self.current_image else tk.DISABLED)
 
     def _transform(self):
-        return RESNET_TRANSFORM if self.arch == 'resnet18' else PREDICT_TRANSFORM
+        return RESNET_TRANSFORM if self.arch in ('resnet18', 'alexnet') else PREDICT_TRANSFORM
 
     def choose_image(self):
         file_path = filedialog.askopenfilename(
