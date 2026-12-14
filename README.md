@@ -11,6 +11,7 @@
 | 四层 CNN（学生，蒸馏） | 128×128 | 57.67% |
 | ResNet18（教师，迁移学习） | 224×224 | **89.63%** |
 | ResNet18（学生，蒸馏） | 224×224 | 89.20% |
+| AlexNet（迁移学习，PyQt5 界面用） | 224×224 | 79.05% |
 | 四模型加权集成 | — | **89.63%** |
 
 ## 分类类别
@@ -25,11 +26,13 @@ wj_recognition/
 ├── 2.split_data.py               # 数据清洗 + 8:2 划分
 ├── 3.train_cnn.py                # 四层 CNN 教师模型
 ├── 3.train_resnet18.py           # ResNet18 迁移学习（第二套）
+├── 3.train_alexnet.py            # AlexNet 迁移学习（PyQt5 界面用）
 ├── 4.classifier_ui.py            # 桌面版：本地图片（可切模型）
 ├── 5.classifier_camera_ui.py     # 桌面版：摄像头 + 拍照（可切模型）
 ├── 6.distillation_cnn.py         # 四层 CNN 知识蒸馏
 ├── 6.distillation_resnet18.py    # ResNet18 知识蒸馏
 ├── 7.distillation_predictor.py   # 四种模式预测（CNN/学生/ResNet/集成）
+├── 8.pyqt5_classifier.py         # PyQt5 界面（AlexNet）
 ├── single_data_download.py       # 单类别爬虫
 ├── user_info.txt                 # 桌面端账号
 ├── 拓展.txt
@@ -37,7 +40,8 @@ wj_recognition/
 │   ├── stationery_classification_model.pth   # 四层 CNN 教师
 │   ├── distilled_stationery_model.pth        # 四层 CNN 学生
 │   ├── resnet18_stationery_model.pth         # ResNet18 教师
-│   └── distilled_resnet18_model.pth          # ResNet18 学生
+│   ├── distilled_resnet18_model.pth          # ResNet18 学生
+│   └── alexnet_stationery_model.pth          # AlexNet（未入仓库，需本地训练）
 ├── images/                       # 演示图片
 ├── stationery_recognition_web/   # Web 版
 │   ├── backend/                  # Flask 后端（app.py / db.py / predictor.py）
@@ -64,10 +68,12 @@ python 3.train_cnn.py            # 训练四层 CNN（约 7 分钟）
 python 6.distillation_cnn.py     # 蒸馏四层 CNN 学生（约 17 分钟）
 python 3.train_resnet18.py       # 训练 ResNet18（约 6 分钟）
 python 6.distillation_resnet18.py  # ResNet18 蒸馏（约 10 分钟）
+python 3.train_alexnet.py        # 训练 AlexNet（PyQt5 界面用）
 
 python 4.classifier_ui.py        # 桌面界面（下拉切换 4 个模型）
 python 5.classifier_camera_ui.py
 python 7.distillation_predictor.py
+python 8.pyqt5_classifier.py     # PyQt5 + AlexNet 界面
 ```
 
 ## Web 版
