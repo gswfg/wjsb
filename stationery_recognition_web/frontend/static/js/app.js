@@ -94,7 +94,10 @@
     }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      alert('当前浏览器不支持摄像头，请使用本地图片');
+      alert('当前页面无法调用摄像头：\n' + window.location.origin +
+        '\n\n浏览器只在 HTTPS 或 localhost 下开放摄像头。\n' +
+        '请改用 http://127.0.0.1:5000 访问，\n' +
+        '或用 python app.py --https 启动后访问 https://127.0.0.1:5443');
       return;
     }
 

@@ -1,5 +1,6 @@
 import base64
 import csv
+import sys
 import io
 import os
 import uuid
@@ -518,6 +519,14 @@ def server_error(error):
 
 
 if __name__ == '__main__':
-    print('网页版启动：http://127.0.0.1:5000')
-    print('管理员账号：admin / admin123')
-    app.run(host='0.0.0.0', port=5000, debug=False)
+    # 摄像头需要 HTTPS 或 localhost；需要给手机/局域网使用时加 --https
+    if '--https' in sys.argv:
+        print('网页版启动（HTTPS）：https://127.0.0.1:5443')
+        print('首次访问浏览器会提示证书不安全，点“继续访问”即可')
+        print('管理员账号：admin / admin123')
+        app.run(host='0.0.0.0', port=5443, debug=False, ssl_context='adhoc')
+    else:
+        print('网页版启动（HTTP）：http://127.0.0.1:5000')
+        print('提示：摄像头只在 HTTPS 或 localhost 下可用；局域网访问请用 --https')
+        print('管理员账号：admin / admin123')
+        app.run(host='0.0.0.0', port=5000, debug=False)
