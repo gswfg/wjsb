@@ -417,9 +417,13 @@ class MainWindow(QMainWindow):
 
     def close_camera(self):
         self.timer.stop()
-        if self.cap is not None:
-            self.cap.release()
-            self.cap = None
+        cap = self.cap
+        self.cap = None
+        if cap is not None:
+            try:
+                cap.release()
+            except Exception:
+                pass
         self.current_frame = None
 
     def save_current(self):
