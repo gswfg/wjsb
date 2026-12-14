@@ -13,6 +13,8 @@
 | ResNet18（学生，蒸馏） | 224×224 | 89.20% |
 | AlexNet（教师，迁移学习） | 224×224 | 79.05% |
 | AlexNet（学生，蒸馏） | 224×224 | 81.21% |
+| ResNet50（从零训练，6 epoch） | 224×224 | 40.60% |
+| ResNet50（ImageNet 预训练微调，6 epoch） | 224×224 | 90.50% |
 | 六模型加权集成 | — | **90.50%** |
 
 ## 分类类别
@@ -27,7 +29,9 @@ wj_recognition/
 ├── 2.split_data.py               # 数据清洗 + 8:2 划分
 ├── 3.train_cnn.py                # 四层 CNN 教师模型
 ├── 3.train_resnet18.py           # ResNet18 迁移学习（第二套）
-├── 3.train_alexnet.py            # AlexNet 迁移学习（PyQt5 界面用）
+├── 3.train_alexnet.py            # AlexNet 迁移学习
+├── 3.train_resnet50_scratch.py   # ResNet50 从零训练
+├── 3.train_resnet50_finetune.py  # ResNet50 预训练微调
 ├── 4.classifier_ui.py            # 桌面版：本地图片（可切模型）
 ├── 5.classifier_camera_ui.py     # 桌面版：摄像头 + 拍照（可切模型）
 ├── 6.distillation_cnn.py         # 四层 CNN 知识蒸馏
@@ -73,6 +77,8 @@ python 3.train_resnet18.py       # 训练 ResNet18（约 6 分钟）
 python 6.distillation_resnet18.py  # ResNet18 蒸馏（约 10 分钟）
 python 3.train_alexnet.py        # 训练 AlexNet
 python 6.distillation_alexnet.py # AlexNet 蒸馏
+python 3.train_resnet50_scratch.py   # ResNet50 从零训练
+python 3.train_resnet50_finetune.py  # ResNet50 预训练微调
 
 python 4.classifier_ui.py        # 桌面界面（下拉切换 4 个模型）
 python 5.classifier_camera_ui.py

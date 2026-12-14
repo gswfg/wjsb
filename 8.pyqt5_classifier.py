@@ -35,6 +35,7 @@ MODEL_CHOICES = [
     ('四层 CNN（128）', 'models/stationery_classification_model.pth'),
     ('AlexNet（224）', 'models/alexnet_stationery_model.pth'),
     ('ResNet18（224）', 'models/resnet18_stationery_model.pth'),
+    ('ResNet50（224）', 'models/resnet50_stationery_model.pth'),
 ]
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -114,11 +115,23 @@ class StationeryResNet(nn.Module):
         return self.backbone(x)
 
 
+class StationeryResNet50(nn.Module):
+    def __init__(self, num_classes=6):
+        super(StationeryResNet50, self).__init__()
+        self.backbone = models.resnet50(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
 def build_model(arch, num_classes):
     if arch == 'alexnet':
         return StationeryAlexNet(num_classes)
     if arch == 'resnet18':
         return StationeryResNet(num_classes)
+    if arch == 'resnet50':
+        return StationeryResNet50(num_classes)
     return StationeryCNN(num_classes)
 
 
@@ -298,7 +311,7 @@ class MainWindow(QMainWindow):
         self.predict_button.clicked.connect(self.predict_current)
         layout.addWidget(self.predict_button)
 
-        hint = QLabel('四层 CNN 55.08% · AlexNet 79.05% · ResNet18 89.63%（同一测试集）')
+        hint = QLabel('四层 CNN 55.08% · AlexNet 79.05% · ResNet18 89.63% · ResNet50 90.50%（同一测试集）')
         hint.setAlignment(Qt.AlignCenter)
         hint.setStyleSheet('color:#888888;')
         layout.addWidget(hint)
