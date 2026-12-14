@@ -12,7 +12,8 @@ from PyQt5.QtCore import Qt, QTimer
 from PyQt5.QtGui import QImage, QPixmap, QFont
 from PyQt5.QtWidgets import (
     QApplication, QMainWindow, QWidget, QLabel, QPushButton, QVBoxLayout,
-    QHBoxLayout, QFileDialog, QMessageBox, QDialog, QLineEdit, QFormLayout
+    QHBoxLayout, QFileDialog, QMessageBox, QDialog, QLineEdit, QFormLayout,
+    QComboBox
 )
 
 os.chdir(os.path.dirname(os.path.abspath(__file__)))
@@ -26,24 +27,73 @@ try:
 except Exception:
     pass
 
-MODEL_PATH = 'models/alexnet_stationery_model.pth'
 USER_INFO_PATH = 'user_info.txt'
-IMG_SIZE = (224, 224)
 FALLBACK_CLASSES = ['尺子', '本子', '杯子', '橡皮', '笔', '订书机']
+
+# 三套模型，界面里可切换对比
+MODEL_CHOICES = [
+    ('四层 CNN（128）', 'models/stationery_classification_model.pth'),
+    ('AlexNet（224）', 'models/alexnet_stationery_model.pth'),
+    ('ResNet18（224）', 'models/resnet18_stationery_model.pth'),
+]
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
 
-TRANSFORM = transforms.Compose([
-    transforms.Resize(IMG_SIZE),
+CNN_TRANSFORM = transforms.Compose([
+    transforms.Resize((128, 128)),
+    transforms.ToTensor(),
+    transforms.Normalize(mean=[0.485, 0.456, 0.406],
+                         std=[0.229, 0.224, 0.225])
+])
+
+BIG_TRANSFORM = transforms.Compose([
+    transforms.Resize((224, 224)),
     transforms.ToTensor(),
     transforms.Normalize(mean=[0.485, 0.456, 0.406],
                          std=[0.229, 0.224, 0.225])
 ])
 
 
-class StationeryAlexNet(nn.Module):
-    """与 3.train_alexnet.py 一致的 AlexNet 结构"""
+class StationeryCNN(nn.Module):
+    """四层卷积（与 3.train_cnn.py 一致）"""
 
+    def __init__(self, num_classes=6):
+        super(StationeryCNN, self).__init__()
+
+        self.features = nn.Sequential(
+            nn.Conv2d(3, 32, kernel_size=3, padding=1),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+
+            nn.Conv2d(32, 64, kernel_size=3, padding=1),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+
+            nn.Conv2d(64, 128, kernel_size=3, padding=1),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+
+            nn.Conv2d(128, 128, kernel_size=3, padding=1),
+            nn.ReLU(inplace=True),
+            nn.MaxPool2d(kernel_size=2, stride=2),
+        )
+
+        self.classifier = nn.Sequential(
+            nn.Flatten(),
+            nn.Dropout(0.5),
+            nn.Linear(128 * 8 * 8, 256),
+            nn.ReLU(inplace=True),
+            nn.Dropout(0.5),
+            nn.Linear(256, num_classes)
+        )
+
+    def forward(self, x):
+        x = self.features(x)
+        x = self.classifier(x)
+        return x
+
+
+class StationeryAlexNet(nn.Module):
     def __init__(self, num_classes=6):
         super(StationeryAlexNet, self).__init__()
         self.backbone = models.alexnet(weights=None)
@@ -52,6 +102,28 @@ class StationeryAlexNet(nn.Module):
 
     def forward(self, x):
         return self.backbone(x)
+
+
+class StationeryResNet(nn.Module):
+    def __init__(self, num_classes=6):
+        super(StationeryResNet, self).__init__()
+        self.backbone = models.resnet18(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
+def build_model(arch, num_classes):
+    if arch == 'alexnet':
+        return StationeryAlexNet(num_classes)
+    if arch == 'resnet18':
+        return StationeryResNet(num_classes)
+    return StationeryCNN(num_classes)
+
+
+def transform_for(arch):
+    return CNN_TRANSFORM if arch == 'cnn' else BIG_TRANSFORM
 
 
 def load_user_info(path=USER_INFO_PATH):
@@ -75,19 +147,20 @@ def load_user_info(path=USER_INFO_PATH):
     return users or {'admin': '123456'}
 
 
-def load_model(model_path=MODEL_PATH):
+def load_model(model_path):
     if not os.path.exists(model_path):
-        return None, FALLBACK_CLASSES, '模型文件不存在'
+        return None, FALLBACK_CLASSES, 'cnn', f'模型文件不存在：{model_path}'
     try:
         checkpoint = torch.load(model_path, map_location=DEVICE)
         class_names = checkpoint.get('class_names', FALLBACK_CLASSES)
-        model = StationeryAlexNet(num_classes=len(class_names))
+        arch = checkpoint.get('arch', 'cnn')
+        model = build_model(arch, len(class_names))
         model.load_state_dict(checkpoint['model_state_dict'])
         model.to(DEVICE)
         model.eval()
-        return model, class_names, None
+        return model, class_names, arch, None
     except Exception as e:
-        return None, FALLBACK_CLASSES, f'模型加载失败：{e}'
+        return None, FALLBACK_CLASSES, 'cnn', f'模型加载失败：{e}'
 
 
 def open_camera_device():
@@ -109,10 +182,10 @@ class LoginDialog(QDialog):
         super().__init__()
         self.users = load_user_info()
         self.setWindowTitle('文具识别系统 - 登录')
-        self.setFixedSize(360, 200)
+        self.setFixedSize(380, 200)
 
         layout = QVBoxLayout(self)
-        title = QLabel('文具图像分类系统（PyQt5 + AlexNet）')
+        title = QLabel('文具图像分类系统（PyQt5）')
         title.setFont(QFont('Microsoft YaHei', 12, QFont.Bold))
         title.setAlignment(Qt.AlignCenter)
         layout.addWidget(title)
@@ -146,11 +219,11 @@ class LoginDialog(QDialog):
 
 
 class MainWindow(QMainWindow):
-    def __init__(self, model, class_names, load_error=None):
+    def __init__(self):
         super().__init__()
-        self.model = model
-        self.class_names = class_names
-        self.load_error = load_error
+        self.model = None
+        self.class_names = FALLBACK_CLASSES
+        self.arch = 'cnn'
 
         self.cap = None
         self.current_frame = None
@@ -160,14 +233,12 @@ class MainWindow(QMainWindow):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.update_frame)
 
-        self.setWindowTitle('文具图像分类器（PyQt5 + AlexNet）')
-        self.resize(820, 760)
+        self.setWindowTitle('文具图像分类器（PyQt5）')
+        self.resize(860, 800)
         self.build_ui()
 
-        if self.model is None:
-            self.result_label.setText(f'识别结果：{self.load_error}')
-            for button in (self.open_button, self.snapshot_button, self.predict_button):
-                button.setEnabled(False)
+        self.model_select.setCurrentIndex(1)   # 默认 AlexNet
+        self.switch_model()
 
     def build_ui(self):
         central = QWidget()
@@ -180,10 +251,20 @@ class MainWindow(QMainWindow):
         layout.addWidget(title)
 
         self.preview = QLabel('未选择图片 / 未打开摄像头')
-        self.preview.setFixedSize(760, 400)
+        self.preview.setFixedSize(780, 400)
         self.preview.setAlignment(Qt.AlignCenter)
         self.preview.setStyleSheet('background:#f0f0f0; border:1px solid #cccccc; color:#666666;')
         layout.addWidget(self.preview, alignment=Qt.AlignCenter)
+
+        model_row = QHBoxLayout()
+        model_row.addWidget(QLabel('模型：'))
+        self.model_select = QComboBox()
+        for name, _path in MODEL_CHOICES:
+            self.model_select.addItem(name)
+        self.model_select.currentIndexChanged.connect(self.switch_model)
+        model_row.addWidget(self.model_select)
+        model_row.addStretch()
+        layout.addLayout(model_row)
 
         self.status_label = QLabel('状态：未选择图片 / 未打开摄像头')
         self.status_label.setAlignment(Qt.AlignCenter)
@@ -217,10 +298,29 @@ class MainWindow(QMainWindow):
         self.predict_button.clicked.connect(self.predict_current)
         layout.addWidget(self.predict_button)
 
-        hint = QLabel('模型：AlexNet（224×224） · 类别：订书机 / 笔 / 本子 / 尺子 / 橡皮 / 杯子')
+        hint = QLabel('四层 CNN 55.08% · AlexNet 79.05% · ResNet18 89.63%（同一测试集）')
         hint.setAlignment(Qt.AlignCenter)
         hint.setStyleSheet('color:#888888;')
         layout.addWidget(hint)
+
+    def switch_model(self):
+        index = self.model_select.currentIndex()
+        if index < 0:
+            return
+        name, path = MODEL_CHOICES[index]
+        self.model, self.class_names, self.arch, error = load_model(path)
+
+        if self.model is None:
+            self.status_label.setText(f'状态：{name} 加载失败')
+            self.result_label.setText(f'识别结果：{error}')
+            for button in (self.open_button, self.snapshot_button, self.predict_button):
+                button.setEnabled(False)
+        else:
+            self.status_label.setText(f'状态：已加载 {name}')
+            for button in (self.open_button, self.snapshot_button, self.predict_button):
+                button.setEnabled(True)
+            if self.current_image is not None:
+                self.predict(self.current_image)
 
     # ---------- 本地图片 ----------
     def choose_image(self):
@@ -231,7 +331,12 @@ class MainWindow(QMainWindow):
         if not path:
             return
 
-        image = Image.open(path).convert('RGB')
+        try:
+            image = Image.open(path).convert('RGB')
+        except Exception as e:
+            QMessageBox.critical(self, '错误', f'图片读取失败：{e}')
+            return
+
         self.current_image = image
         self.current_frame = None
         self.show_pil(image)
@@ -239,7 +344,7 @@ class MainWindow(QMainWindow):
         self.predict(image)
 
     def show_pil(self, image):
-        rgb = image.resize((760, 400))
+        rgb = image.resize((780, 400))
         data = np.array(rgb)
         qimg = QImage(data.data, data.shape[1], data.shape[0], 3 * data.shape[1],
                       QImage.Format_RGB888).copy()
@@ -328,12 +433,14 @@ class MainWindow(QMainWindow):
     def predict(self, image):
         if self.model is None:
             return
-        tensor = TRANSFORM(image).unsqueeze(0).to(DEVICE)
+        tensor = transform_for(self.arch)(image).unsqueeze(0).to(DEVICE)
         with torch.no_grad():
             prob = torch.softmax(self.model(tensor), dim=1)
             confidence, index = torch.max(prob, 1)
         name = self.class_names[index.item()]
-        self.result_label.setText(f'识别结果：{name}    置信度：{confidence.item() * 100:.2f}%')
+        model_name = MODEL_CHOICES[self.model_select.currentIndex()][0]
+        self.result_label.setText(
+            f'识别结果：{name}    置信度：{confidence.item() * 100:.2f}%（{model_name}）')
 
     def closeEvent(self, event):
         self.close_camera()
@@ -348,15 +455,14 @@ def main():
                       background: #eef2ff; color: #1e3a8a; }
         QPushButton:hover { background: #e0e7ff; }
         QPushButton:disabled { color: #999999; background: #f3f4f6; }
-        QLineEdit { padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px; }
+        QLineEdit, QComboBox { padding: 6px; border: 1px solid #cbd5e1; border-radius: 6px; }
     ''')
 
     login = LoginDialog()
     if login.exec_() != QDialog.Accepted:
         return
 
-    model, class_names, error = load_model()
-    window = MainWindow(model, class_names, error)
+    window = MainWindow()
     window.show()
     app.exec_()
 
