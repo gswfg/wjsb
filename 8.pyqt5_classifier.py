@@ -468,6 +468,11 @@ class MainWindow(QMainWindow):
 
 def main():
     app = QApplication([])
+    try:
+        from PyQt5.QtGui import QIcon
+        app.setWindowIcon(QIcon(os.path.join('images', 'app_icon.png')))
+    except Exception:
+        pass
     app.setStyleSheet('''
         QWidget { font-family: "Microsoft YaHei"; font-size: 13px; color: #1e293b; }
         QWidget#central { background: qlineargradient(x1:0, y1:0, x2:1, y2:1,

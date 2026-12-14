@@ -340,6 +340,10 @@ def apply_theme(root):
     from tkinter import ttk
     root.configure(bg=UI_BG)
     try:
+        root.iconbitmap('images/app_icon.ico')
+    except Exception:
+        pass
+    try:
         style = ttk.Style()
         style.theme_use('clam')
         style.configure('TCombobox', padding=6, fieldbackground='white')
@@ -393,6 +397,10 @@ class LoginWindow:
         self.root = root
         self.root.title('文具识别系统 - 登录')
         self.root.geometry('360x220')
+        try:
+            self.root.iconbitmap('images/app_icon.ico')
+        except Exception:
+            pass
         self.root.resizable(False, False)
 
         self.users = load_user_info()
