@@ -6,9 +6,11 @@
   <meta name="color-scheme" content="light">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📎</text></svg>">
   <title>{% block title %}文具图像识别{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=3">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}?v=5">
 </head>
 <body>
+<div class="cursor-glow" id="cursorGlow"></div>
+<div class="bg-orbs"><span></span><span></span><span></span></div>
 <nav class="nav">
   <a class="brand" href="{{ url_for('index') }}">📎 文具图像识别</a>
   <div class="links">

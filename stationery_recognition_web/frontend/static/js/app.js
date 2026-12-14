@@ -1,4 +1,51 @@
 (function () {
+
+  function initMotion() {
+    var glow = document.getElementById('cursorGlow');
+    if (glow) {
+      document.addEventListener('mousemove', function (e) {
+        glow.style.setProperty('--x', e.clientX + 'px');
+        glow.style.setProperty('--y', e.clientY + 'px');
+      });
+    }
+
+    var tw = document.getElementById('typewriter');
+    if (tw) {
+      var texts = (tw.getAttribute('data-texts') || '').split('|').filter(Boolean);
+      if (texts.length) {
+        var ti = 0, ci = 0, deleting = false;
+        (function tick() {
+          var t = texts[ti];
+          tw.textContent = t.slice(0, ci);
+          if (!deleting) {
+            ci++;
+            if (ci > t.length) { deleting = true; setTimeout(tick, 1500); return; }
+          } else {
+            ci--;
+            if (ci <= 0) { deleting = false; ti = (ti + 1) % texts.length; }
+          }
+          setTimeout(tick, deleting ? 45 : 95);
+        })();
+      }
+    }
+
+    var els = document.querySelectorAll('.card, .stat');
+    if ('IntersectionObserver' in window) {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting) {
+            en.target.classList.add('in');
+            io.unobserve(en.target);
+          }
+        });
+      }, { threshold: 0.08 });
+      els.forEach(function (el) { el.classList.add('reveal'); io.observe(el); });
+    } else {
+      els.forEach(function (el) { el.classList.add('in'); });
+    }
+  }
+
+  initMotion();
   var btnPredict = document.getElementById('btnPredict');
   if (!btnPredict) {
     return; // 非识别页，不初始化

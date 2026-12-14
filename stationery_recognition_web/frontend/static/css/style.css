@@ -589,3 +589,50 @@ textarea { resize: vertical; min-height: 120px; }
 .cat:hover { transform: translateY(-3px); background: rgba(255, 255, 255, .24); }
 .cat .emoji { font-size: 24px; display: block; margin-bottom: 4px; }
 .cat b { font-size: 13px; font-weight: 700; }
+
+
+/* ==================== MotionSites 风格动效 ==================== */
+.cursor-glow {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background: radial-gradient(620px circle at var(--x, 50%) var(--y, 30%),
+              rgba(99, 102, 241, .12), transparent 45%);
+}
+.bg-orbs { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.bg-orbs span {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(70px);
+  opacity: .45;
+  animation: orbFloat 16s ease-in-out infinite;
+}
+.bg-orbs span:nth-child(1) { width: 320px; height: 320px; background: #a5b4fc; top: -80px; left: -60px; }
+.bg-orbs span:nth-child(2) { width: 380px; height: 380px; background: #67e8f9; bottom: -120px; right: -80px; animation-delay: -5s; }
+.bg-orbs span:nth-child(3) { width: 260px; height: 260px; background: #f9a8d4; top: 40%; left: 60%; animation-delay: -9s; }
+@keyframes orbFloat {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-30px) scale(1.08); }
+}
+
+.type-line { margin: 6px 0 0; font-size: 15px; color: #e0e7ff; min-height: 1.6em; }
+.type-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.1em;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background: #fff;
+  animation: blink 1s step-end infinite;
+}
+@keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+.card.reveal, .stat.reveal {
+  opacity: 0;
+  transform: translateY(16px);
+  transition: opacity .55s ease, transform .55s ease;
+}
+.card.reveal.in, .stat.reveal.in { opacity: 1; transform: translateY(0); }
+
+.btn.primary { border-radius: 999px; }
