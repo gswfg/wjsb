@@ -478,6 +478,8 @@ def main():
 
     window = MainWindow()
     window.show()
+    window.raise_()
+    window.activateWindow()
     app.exec_()
 
 
