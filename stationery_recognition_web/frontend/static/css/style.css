@@ -636,3 +636,63 @@ textarea { resize: vertical; min-height: 120px; }
 .card.reveal.in, .stat.reveal.in { opacity: 1; transform: translateY(0); }
 
 .btn.primary { border-radius: 999px; }
+
+
+/* ==================== 3D / 粒子层 ==================== */
+#bgCanvas {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+.container, .footer { position: relative; z-index: 2; }
+.cursor-glow { z-index: 1; }
+.nav { z-index: 50; }
+
+.cube-wrap {
+  position: absolute;
+  right: 70px;
+  top: 50%;
+  margin-top: -70px;
+  perspective: 900px;
+  z-index: 1;
+}
+.cube {
+  width: 140px;
+  height: 140px;
+  position: relative;
+  transform-style: preserve-3d;
+  animation: cubeSpin 16s linear infinite;
+}
+.cube .face {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 56px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, .14);
+  border: 1px solid rgba(255, 255, 255, .32);
+  backdrop-filter: blur(6px);
+  box-shadow: 0 10px 30px rgba(30, 41, 59, .18);
+}
+.cube .front  { transform: translateZ(70px); }
+.cube .back   { transform: rotateY(180deg) translateZ(70px); }
+.cube .right  { transform: rotateY(90deg) translateZ(70px); }
+.cube .left   { transform: rotateY(-90deg) translateZ(70px); }
+.cube .top    { transform: rotateX(90deg) translateZ(70px); }
+.cube .bottom { transform: rotateX(-90deg) translateZ(70px); }
+@keyframes cubeSpin {
+  from { transform: rotateX(-18deg) rotateY(0deg); }
+  to   { transform: rotateX(-18deg) rotateY(360deg); }
+}
+@media (max-width: 900px) { .cube-wrap { display: none; } }
+
+.hero { transform-style: preserve-3d; transition: transform .25s ease; will-change: transform; }
+
+@media (prefers-reduced-motion: reduce) {
+  .cube, .bg-orbs span, .type-cursor { animation: none !important; }
+  .hero { transform: none !important; }
+}

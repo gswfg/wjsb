@@ -29,6 +29,73 @@
       }
     }
 
+
+    // 粒子网络背景
+    var canvas = document.getElementById('bgCanvas');
+    if (canvas && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      var ctx = canvas.getContext('2d');
+      var dots = [];
+      var initDots = function () {
+        dots = [];
+        var n = Math.min(80, Math.floor(window.innerWidth / 20));
+        for (var i = 0; i < n; i++) {
+          dots.push({
+            x: Math.random() * canvas.width,
+            y: Math.random() * canvas.height,
+            vx: (Math.random() - 0.5) * 0.45,
+            vy: (Math.random() - 0.5) * 0.45,
+            r: Math.random() * 1.6 + 0.6
+          });
+        }
+      };
+      var drawDots = function () {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        for (var i = 0; i < dots.length; i++) {
+          var d = dots[i];
+          d.x += d.vx;
+          d.y += d.vy;
+          if (d.x < 0 || d.x > canvas.width) d.vx *= -1;
+          if (d.y < 0 || d.y > canvas.height) d.vy *= -1;
+          ctx.beginPath();
+          ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+          ctx.fillStyle = 'rgba(99, 102, 241, 0.55)';
+          ctx.fill();
+          for (var j = i + 1; j < dots.length; j++) {
+            var e = dots[j];
+            var dx = d.x - e.x, dy = d.y - e.y;
+            var dist = dx * dx + dy * dy;
+            if (dist < 120 * 120) {
+              ctx.beginPath();
+              ctx.moveTo(d.x, d.y);
+              ctx.lineTo(e.x, e.y);
+              ctx.strokeStyle = 'rgba(99, 102, 241, ' + (1 - Math.sqrt(dist) / 120) * 0.22 + ')';
+              ctx.stroke();
+            }
+          }
+        }
+        requestAnimationFrame(drawDots);
+      };
+      window.addEventListener('resize', function () {
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        initDots();
+      });
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      initDots();
+      drawDots();
+    }
+
+    // hero 随鼠标 3D 倾斜
+    var hero = document.querySelector('.hero');
+    if (hero && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      document.addEventListener('mousemove', function (e) {
+        var rx = (e.clientY / window.innerHeight - 0.5) * -5;
+        var ry = (e.clientX / window.innerWidth - 0.5) * 5;
+        hero.style.transform = 'perspective(1200px) rotateX(' + rx + 'deg) rotateY(' + ry + 'deg)';
+      });
+    }
+
     var els = document.querySelectorAll('.card, .stat');
     if ('IntersectionObserver' in window) {
       var io = new IntersectionObserver(function (entries) {
