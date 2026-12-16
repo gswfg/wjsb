@@ -78,6 +78,15 @@ cd wj_recognition_web\backend
 ..\..\wj_recognition\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 5001
 # 浏览器打开 http://127.0.0.1:5001；接口文档 http://127.0.0.1:5001/docs
 
+也可以直接运行入口脚本（不用记 uvicorn 命令）：
+
+```powershell
+cd wj_recognition_web\backend
+..\..\wj_recognition\.venv\Scripts\python.exe app.py
+```
+
+默认端口 5001；要换端口可先 `$env:WEB_PORT="5002"`，让手机访问可 `$env:WEB_HOST="0.0.0.0"`。
+
 # 前端开发（可选，5174，/api 代理到 5001）
 cd wj_recognition_web\frontend
 npm install

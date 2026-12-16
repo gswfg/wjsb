@@ -30,6 +30,16 @@ cd wj_recognition_web\backend
 
 打开 http://127.0.0.1:5001 ，接口文档 http://127.0.0.1:5001/docs 。管理员 `admin / admin123`。
 
+也可以直接运行 `app.py` 启动：
+
+```powershell
+cd wj_recognition_web\backend
+..\..\wj_recognition\.venv\Scripts\python.exe app.py
+```
+
+默认端口 5001；可用环境变量改：`$env:WEB_PORT="5002"`、`$env:WEB_HOST="0.0.0.0"`。
+
+
 ### 前端开发（可选）
 
 ```powershell
