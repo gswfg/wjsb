@@ -1,7 +1,7 @@
 {
   "info": {
-    "name": "文具识别 Web（FastAPI 版）",
-    "description": "对应 stationery_recognition_web/fastapi_backend，地址 http://127.0.0.1:5001",
+    "name": "文具识别 Web（FastAPI + Vue 版）",
+    "description": "对应 fastapi/web，地址 http://127.0.0.1:5001",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -18,32 +18,25 @@
         "header": [
           {
             "key": "Content-Type",
-            "value": "application/x-www-form-urlencoded"
+            "value": "application/json"
           }
         ],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
-            {
-              "key": "username",
-              "value": "admin"
-            },
-            {
-              "key": "password",
-              "value": "admin123"
-            }
-          ]
-        },
         "url": {
-          "raw": "{{web_base}}/login",
+          "raw": "{{web_base}}/api/auth/login",
           "host": [
             "{{web_base}}"
           ],
           "path": [
+            "api",
+            "auth",
             "login"
           ]
         },
-        "description": "成功后 Postman 会自动保存 session cookie，后续请求直接带上"
+        "description": "成功后 Postman 自动保存 session cookie，后续请求自动带上",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"username\": \"admin\", \"password\": \"admin123\"}"
+        }
       },
       "event": [
         {
@@ -51,26 +44,30 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('登录成功（200 或 303）', () => pm.expect([200, 303]).to.include(pm.response.code));"
+              "pm.test('登录成功', () => pm.response.to.have.status(200));",
+              "pm.test('角色为 admin', () => pm.expect(pm.response.json().user.role).to.eql('admin'));"
             ]
           }
         }
       ]
     },
     {
-      "name": "管理后台",
+      "name": "当前用户",
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{web_base}}/admin",
+          "raw": "{{web_base}}/api/auth/me",
           "host": [
             "{{web_base}}"
           ],
           "path": [
-            "admin"
+            "api",
+            "auth",
+            "me"
           ]
-        }
+        },
+        "description": ""
       },
       "event": [
         {
@@ -78,28 +75,28 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "pm.test('页面含数据看板', () => pm.expect(pm.response.text()).to.include('数据看板'));"
+              "pm.test('已登录', () => pm.expect(pm.response.json().username).to.eql('admin'));"
             ]
           }
         }
       ]
     },
     {
-      "name": "模型列表页",
+      "name": "模型列表",
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{web_base}}/admin/models",
+          "raw": "{{web_base}}/api/models",
           "host": [
             "{{web_base}}"
           ],
           "path": [
-            "admin",
+            "api",
             "models"
           ]
-        }
+        },
+        "description": ""
       },
       "event": [
         {
@@ -107,18 +104,28 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "pm.test('页面含 ResNet50', () => pm.expect(pm.response.text()).to.include('ResNet50'));"
+              "pm.test('9 种模式', () => pm.expect(Object.keys(pm.response.json().modes).length).to.eql(9));"
             ]
           }
         }
       ]
     },
     {
-      "name": "图片识别（集成模式）",
+      "name": "图片识别（八模型集成）",
       "request": {
         "method": "POST",
         "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/predict",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "predict"
+          ]
+        },
+        "description": "需要在 Body 里重新选择一张本地图片",
         "body": {
           "mode": "formdata",
           "formdata": [
@@ -133,18 +140,7 @@
               "src": "images/尺子.jpg"
             }
           ]
-        },
-        "url": {
-          "raw": "{{web_base}}/api/predict",
-          "host": [
-            "{{web_base}}"
-          ],
-          "path": [
-            "api",
-            "predict"
-          ]
-        },
-        "description": "需要先登录；图片可在 Postman 里重新选择项目 images/ 下的原始图片"
+        }
       },
       "event": [
         {
@@ -152,10 +148,8 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "const json = pm.response.json();",
-              "pm.test('识别成功', () => pm.expect(json.ok).to.eql(true));",
-              "pm.test('有类别和置信度', () => { pm.expect(json).to.have.property('class'); pm.expect(json).to.have.property('confidence'); });"
+              "pm.test('识别成功', () => pm.expect(pm.response.json().ok).to.eql(true));",
+              "pm.test('有类别', () => pm.expect(pm.response.json()).to.have.property('class'));"
             ]
           }
         }
@@ -167,14 +161,56 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{web_base}}/history",
+          "raw": "{{web_base}}/api/records?page=1&per_page=5",
           "host": [
             "{{web_base}}"
           ],
           "path": [
-            "history"
+            "api",
+            "records"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            },
+            {
+              "key": "per_page",
+              "value": "5"
+            }
           ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
+              "pm.test('有 items', () => pm.expect(pm.response.json()).to.have.property('items'));"
+            ]
+          }
         }
+      ]
+    },
+    {
+      "name": "个人中心",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/profile",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "profile"
+          ]
+        },
+        "description": ""
       },
       "event": [
         {
@@ -189,32 +225,29 @@
       ]
     },
     {
-      "name": "意见反馈提交",
+      "name": "提交反馈",
       "request": {
         "method": "POST",
         "header": [
           {
             "key": "Content-Type",
-            "value": "application/x-www-form-urlencoded"
+            "value": "application/json"
           }
         ],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
-            {
-              "key": "content",
-              "value": "Postman 接口测试反馈"
-            }
-          ]
-        },
         "url": {
-          "raw": "{{web_base}}/feedback",
+          "raw": "{{web_base}}/api/feedback",
           "host": [
             "{{web_base}}"
           ],
           "path": [
+            "api",
             "feedback"
           ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"content\": \"Postman 接口测试反馈\"}"
         }
       },
       "event": [
@@ -223,43 +256,224 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('提交成功（200 或 303）', () => pm.expect([200, 303]).to.include(pm.response.code));"
+              "pm.test('提交成功', () => pm.expect(pm.response.json().ok).to.eql(true));"
             ]
           }
         }
       ]
     },
     {
-      "name": "登录被禁用/错误密码（预期 200 登录页）",
+      "name": "我的反馈",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/feedback",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "feedback"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "管理后台看板",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/admin/dashboard",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "dashboard"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "用户列表",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/admin/users",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "users"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('返回数组', () => pm.expect(pm.response.json()).to.be.an('array'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "识别记录（管理）",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/admin/records?page=1",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "records"
+          ],
+          "query": [
+            {
+              "key": "page",
+              "value": "1"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "导出 CSV",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/admin/records/export",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "records",
+            "export"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "模型管理",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/admin/models",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "models"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "设置默认模式",
       "request": {
         "method": "POST",
         "header": [
           {
             "key": "Content-Type",
-            "value": "application/x-www-form-urlencoded"
+            "value": "application/json"
           }
         ],
-        "body": {
-          "mode": "urlencoded",
-          "urlencoded": [
-            {
-              "key": "username",
-              "value": "admin"
-            },
-            {
-              "key": "password",
-              "value": "wrong-password"
-            }
-          ]
-        },
         "url": {
-          "raw": "{{web_base}}/login",
+          "raw": "{{web_base}}/api/admin/models/default",
           "host": [
             "{{web_base}}"
           ],
           "path": [
-            "login"
+            "api",
+            "admin",
+            "models",
+            "default"
           ]
+        },
+        "description": "",
+        "body": {
+          "mode": "raw",
+          "raw": "{\"mode\": \"ensemble\"}"
         }
       },
       "event": [
@@ -268,7 +482,97 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('不会登录成功', () => pm.expect(pm.response.text()).to.include('用户名或密码错误'));"
+              "pm.test('设置成功', () => pm.expect(pm.response.json().ok).to.eql(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "反馈管理",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/admin/feedback",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "feedback"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "操作日志",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/admin/logs",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "admin",
+            "logs"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "退出登录",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/api/auth/logout",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "logout"
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('退出成功', () => pm.expect(pm.response.json().ok).to.eql(true));"
             ]
           }
         }

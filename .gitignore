@@ -37,3 +37,6 @@ stationery_recognition_web/backend/data/
 # 前端依赖与构建产物
 node_modules/
 dist/
+
+# 环境变量
+.env

@@ -51,8 +51,10 @@ wj_recognition/
 │   └── distilled_alexnet_model.pth           # AlexNet 学生（未入仓库，需本地训练）
 ├── images/                       # 演示图片
 ├── fastapi/                      # FastAPI 独立目录
-│   ├── web/                      # FastAPI 网页版（用户端+管理员端）
-│   └── demo/                     # 课堂练习：商品 CRUD
+│   ├── web/                      # FastAPI + Vue 网页版（用户端+管理员端）
+│   │   ├── main.py / routers/ / services/ / models.py / schemas.py ...
+│   │   └── frontend/             # Vue 3 前端（构建后由后端托管）
+│   └── demo/                     # 课堂练习：商品 CRUD（FastAPI + MySQL + Vue）
 ├── stationery_recognition_web/   # Flask Web 版
 │   ├── backend/                  # Flask 后端（app.py / db.py / predictor.py）
 │   └── frontend/                 # 模板 + 静态资源
@@ -66,7 +68,8 @@ python -m venv .venv
 .\.venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install numpy pillow opencv-python requests matplotlib tqdm flask
-pip install fastapi "uvicorn[standard]" python-multipart jinja2 pymysql cryptography
+pip install fastapi "uvicorn[standard]" python-multipart pymysql cryptography sqlalchemy python-dotenv
+# Vue 前端还需要 Node.js（npm）
 ```
 
 ## 运行流程
@@ -92,13 +95,35 @@ python 8.pyqt5_classifier.py     # PyQt5 多模型对比界面
 
 ## Web 版
 
+### FastAPI + Vue（推荐）
+
+结构：`fastapi/web/` 后端模块化（`main.py / config.py / database.py / models.py / schemas.py / security.py / deps.py / seed.py / routers/ / services/`），前端在 `frontend/` 里，是 Vue 3 项目（Vue Router + Axios），`npm run build` 后由 FastAPI 直接托管。
+
+```powershell
+# 后端（5001，已构建的 Vue 页面由它托管）
+cd fastapi\web
+..\..\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 5001
+# 浏览器打开 http://127.0.0.1:5001 ；接口文档 http://127.0.0.1:5001/docs
+
+# 前端开发（可选，热更新；5174 端口，/api 代理到 5001）
+cd fastapi\web\frontend
+npm install
+npm run dev
+npm run build
+```
+
+- MySQL：`127.0.0.1:3306`，root / 123456，库 `fastapi_db`（`config.py` + `.env`）
+- 管理员：admin / admin123；普通用户可注册（testuser、fauser 密码 123456，gsw 密码 1234）
+
+### Flask 版（旧版，仍可用）
+
 ```powershell
 cd stationery_recognition_web\backend
 ..\..\.venv\Scripts\python.exe app.py
 # 浏览器打开 http://127.0.0.1:5000
 ```
 
-默认账号：
+### 账号（两版一致）
 
 | 角色 | 账号 | 密码 |
 |---|---|---|
@@ -108,11 +133,11 @@ cd stationery_recognition_web\backend
 ### 用户端功能
 
 - 注册 / 登录 / 退出
-- 拖拽上传、本地选图、摄像头拍照
+- 上传/拖拽选图、摄像头拍照
 - 九种预测模式：四层 CNN / CNN 学生 / ResNet18 / ResNet18 学生 / AlexNet / AlexNet 学生 / ResNet50 微调 / ResNet50 从零 / 八模型集成
-- 结果：类别、置信度、Top-3 概率条
+- 结果：类别、置信度、概率分布
 - 识别历史：缩略图、分页、删除、类别统计
-- 个人中心：修改密码、识别统计、我的反馈
+- 个人中心：修改密码、识别统计
 - 意见反馈
 
 ### 管理员端功能
@@ -120,13 +145,23 @@ cd stationery_recognition_web\backend
 - 数据看板：用户数、识别总数、今日识别、待处理反馈、类别分布、最近记录
 - 用户管理：搜索、启用/禁用、重置密码、删除
 - 识别记录：筛选、分页、导出 CSV
-- 模型管理：查看三套模型信息、设置默认模式、上传新模型（自动热加载）
+- 模型管理：查看八套模型信息、设置默认模式、上传新模型
 - 反馈管理、操作日志
+
+## 商品管理练习（fastapi/demo）
+
+老师课堂的 FastAPI + MySQL + Vue 练习：`main.py / database.py / models.py / schemas.py / crud.py`，前端 `fastapi/demo/frontend`（Vue 3 + Axios，弹窗增删改查）。
+
+```powershell
+cd fastapi\demo
+..\..\.venv\Scripts\python.exe -m uvicorn main:app --reload        # 8000
+cd fastapi\demo\frontend
+npm run dev                                                            # 5173
+```
+
+接口：`GET/POST /items`、`GET/PUT/DELETE /items/{id}`。
 
 ## 数据说明
 
 原始图片与划分后的数据体积较大，未纳入 Git 仓库。
 运行 `1.data_download.py` 与 `2.split_data.py` 可重新生成。
-
-
-

@@ -1,0 +1,13 @@
+fastapi
+uvicorn
+sqlalchemy
+pymysql
+cryptography
+python-dotenv
+werkzeug
+pillow
+numpy
+opencv-python
+torch
+torchvision
+python-multipart

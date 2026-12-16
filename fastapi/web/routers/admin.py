@@ -1,0 +1,188 @@
+import csv
+import io
+import os
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi.responses import Response
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from config import MODE_LABELS, MODEL_DIR, MODEL_FILENAME_MAP
+from database import get_db, now
+from deps import require_admin
+from models import Feedback, Log, Record, User
+from schemas import ModeIn
+from security import hash_password
+from services.helpers import paginate, record_to_dict, user_to_dict
+from services.predictor_service import get_default_mode, get_predictor, set_default_mode
+
+router = APIRouter(prefix='/api/admin', tags=['管理员'])
+
+
+def _log(db, user, action, detail):
+    db.add(Log(user_id=user.id, action=action, detail=detail, created_at=now()))
+
+
+@router.get('/dashboard')
+def dashboard(admin=Depends(require_admin), db: Session = Depends(get_db)):
+    users_count = db.query(User).count()
+    records_count = db.query(Record).count()
+    today = now()[:10]
+    today_count = db.query(Record).filter(Record.created_at.like(today + '%')).count()
+    feedback_count = db.query(Feedback).filter(Feedback.status == '待处理').count()
+
+    stat_rows = (db.query(Record.predicted, func.count(Record.id))
+                 .group_by(Record.predicted).order_by(func.count(Record.id).desc()).all())
+    recent_rows = (db.query(Record, User.username)
+                   .outerjoin(User, User.id == Record.user_id)
+                   .order_by(Record.id.desc()).limit(10).all())
+    log_rows = (db.query(Log, User.username).outerjoin(User, User.id == Log.user_id)
+                .order_by(Log.id.desc()).limit(8).all())
+
+    return {
+        'users_count': users_count,
+        'records_count': records_count,
+        'today_count': today_count,
+        'feedback_count': feedback_count,
+        'distribution': [{'predicted': name, 'c': count} for name, count in stat_rows],
+        'recent': [record_to_dict(rec, username) for rec, username in recent_rows],
+        'logs': [{'id': row.id, 'username': username, 'action': row.action,
+                  'detail': row.detail, 'created_at': row.created_at}
+                 for row, username in log_rows],
+    }
+
+
+@router.get('/users')
+def list_users(q: str = '', admin=Depends(require_admin), db: Session = Depends(get_db)):
+    query = db.query(User)
+    if q.strip():
+        query = query.filter(User.username.like('%' + q.strip() + '%'))
+    return [user_to_dict(u) for u in query.order_by(User.id).all()]
+
+
+@router.post('/users/{user_id}/{action}')
+def user_action(user_id: int, action: str, admin=Depends(require_admin),
+                db: Session = Depends(get_db)):
+    target = db.query(User).filter(User.id == user_id).first()
+    if target is None:
+        raise HTTPException(status_code=404, detail='用户不存在')
+    if target.id == admin.id:
+        raise HTTPException(status_code=400, detail='不能操作当前登录的管理员账号')
+
+    if action == 'toggle':
+        target.is_active = 0 if target.is_active else 1
+        state = '启用' if target.is_active else '禁用'
+        _log(db, admin, '用户管理', f'{state} 用户 {target.username}')
+        message = '已' + state
+    elif action == 'reset':
+        target.password = hash_password('123456')
+        _log(db, admin, '用户管理', f'重置 {target.username} 的密码')
+        message = '密码已重置为 123456'
+    elif action == 'delete':
+        db.query(Record).filter(Record.user_id == user_id).delete()
+        db.query(Feedback).filter(Feedback.user_id == user_id).delete()
+        db.delete(target)
+        _log(db, admin, '用户管理', f'删除用户 {target.username}')
+        message = '用户已删除'
+    else:
+        raise HTTPException(status_code=400, detail='未知操作')
+
+    db.commit()
+    return {'ok': True, 'message': message}
+
+
+@router.get('/records')
+def admin_records(page: int = 1, per_page: int = 12, predicted: str = '',
+                  admin=Depends(require_admin), db: Session = Depends(get_db)):
+    predicted = (predicted or '').strip()
+    query = db.query(Record, User.username).outerjoin(User, User.id == Record.user_id)
+    if predicted:
+        query = query.filter(Record.predicted == predicted)
+    total = query.count()
+    page, pages = paginate(total, page, per_page)
+    rows = (query.order_by(Record.id.desc()).offset((page - 1) * per_page)
+            .limit(per_page).all())
+    classes = [name for (name,) in db.query(Record.predicted).distinct().all()]
+    return {
+        'items': [record_to_dict(rec, username) for rec, username in rows],
+        'total': total,
+        'page': page,
+        'pages': pages,
+        'classes': classes,
+    }
+
+
+@router.get('/records/export')
+def export_records(admin=Depends(require_admin), db: Session = Depends(get_db)):
+    rows = (db.query(Record, User.username).outerjoin(User, User.id == Record.user_id)
+            .order_by(Record.id.desc()).all())
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(['ID', '用户', '预测模式', '预测结果', '置信度(%)', '时间'])
+    for rec, username in rows:
+        writer.writerow([rec.id, username, rec.mode, rec.predicted,
+                         rec.confidence, rec.created_at])
+    content = '\ufeff' + buffer.getvalue()
+    return Response(content, media_type='text/csv',
+                    headers={'Content-Disposition': 'attachment; filename=records.csv'})
+
+
+@router.get('/models')
+def admin_models(admin=Depends(require_admin)):
+    predictor = get_predictor()
+    return {
+        'modes': MODE_LABELS,
+        'default_mode': get_default_mode(),
+        'available_modes': predictor.available_modes(),
+        'model_info': predictor.model_info(),
+    }
+
+
+@router.post('/models/upload')
+async def upload_model(role: str = Form('cnn'), model_file: UploadFile = File(None),
+                       admin=Depends(require_admin)):
+    if model_file is None or not (model_file.filename or '').endswith('.pth'):
+        raise HTTPException(status_code=400, detail='请选择 .pth 模型文件')
+    filename = MODEL_FILENAME_MAP.get(role, 'stationery_classification_model.pth')
+    os.makedirs(MODEL_DIR, exist_ok=True)
+    with open(os.path.join(MODEL_DIR, filename), 'wb') as f:
+        f.write(model_file.file.read())
+    return {'ok': True, 'message': '模型已上传并生效'}
+
+
+@router.post('/models/default')
+def set_default(data: ModeIn, admin=Depends(require_admin)):
+    if data.mode not in MODE_LABELS:
+        raise HTTPException(status_code=400, detail='模式不合法')
+    set_default_mode(data.mode)
+    return {'ok': True, 'message': '默认预测模式已更新'}
+
+
+@router.get('/feedback')
+def admin_feedback(admin=Depends(require_admin), db: Session = Depends(get_db)):
+    rows = (db.query(Feedback, User.username).outerjoin(User, User.id == Feedback.user_id)
+            .order_by(Feedback.id.desc()).all())
+    return [{'id': row.id, 'user_id': row.user_id, 'username': username,
+             'content': row.content, 'status': row.status, 'created_at': row.created_at}
+            for row, username in rows]
+
+
+@router.post('/feedback/{feedback_id}/done')
+def feedback_done(feedback_id: int, admin=Depends(require_admin),
+                  db: Session = Depends(get_db)):
+    item = db.query(Feedback).filter(Feedback.id == feedback_id).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail='反馈不存在')
+    item.status = '已处理'
+    _log(db, admin, '反馈管理', f'处理反馈 #{feedback_id}')
+    db.commit()
+    return {'ok': True, 'message': '已标记为处理完成'}
+
+
+@router.get('/logs')
+def admin_logs(admin=Depends(require_admin), db: Session = Depends(get_db)):
+    rows = (db.query(Log, User.username).outerjoin(User, User.id == Log.user_id)
+            .order_by(Log.id.desc()).limit(200).all())
+    return [{'id': row.id, 'username': username, 'action': row.action,
+             'detail': row.detail, 'created_at': row.created_at}
+            for row, username in rows]
