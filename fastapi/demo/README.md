@@ -80,7 +80,7 @@ curl -X DELETE http://127.0.0.1:8000/delete/3
 
 ## 数据库：MySQL
 
-`main.py` 已把 `fake_db` 换成 MySQL 的 `products` 表：
+`models.py` 定义了 `Item` 模型，对应 MySQL 的 `items` 表（`id`、`name`、`price`）：
 
 - 连接配置在 `fastapi/mysql_config.py`（默认 root / 123456，库名 `fastapi_db`）
 - 启动时自动建库、建表，表为空时插入 两条初始数据（笔 5、本子 3）

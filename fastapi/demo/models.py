@@ -3,11 +3,13 @@ from sqlalchemy import Column, Float, Integer, String
 from database import Base
 
 
-class Product(Base):
-    """商品表：与 fastapi_db.products 对应"""
+class Item(Base):
+    """商品数据表模型"""
 
-    __tablename__ = 'products'
+    # 表名
+    __tablename__ = "items"
 
+    # 字段定义
     id = Column(Integer, primary_key=True, index=True, autoincrement=True)
     name = Column(String(100), nullable=False)
     price = Column(Float, nullable=False)

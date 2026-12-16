@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import crud
 import models
 from database import Base, SessionLocal, engine, get_db
-from schemas import ProductCreate, ProductOut, ProductUpdate
+from schemas import ItemCreate, ItemOut, ItemUpdate
 
 
 @asynccontextmanager
@@ -16,9 +16,9 @@ async def lifespan(app: FastAPI):
     Base.metadata.create_all(bind=engine)
     db = SessionLocal()
     try:
-        if db.query(models.Product).count() == 0:
-            db.add(models.Product(name='笔', price=5))
-            db.add(models.Product(name='本子', price=3))
+        if db.query(models.Item).count() == 0:
+            db.add(models.Item(name='笔', price=5))
+            db.add(models.Item(name='本子', price=3))
             db.commit()
     finally:
         db.close()
@@ -48,45 +48,45 @@ def read_item(item_id: int, q: Optional[str] = None):
 @app.get('/products')
 def list_products(db: Session = Depends(get_db)):
     """查询所有商品"""
-    items = crud.get_products(db)
-    return {'code': 0, 'data': [ProductOut.model_validate(x).model_dump() for x in items]}
+    items = crud.get_items(db)
+    return {'code': 0, 'data': [ItemOut.model_validate(x).model_dump() for x in items]}
 
 
 @app.get('/products/{product_id}')
 def get_product(product_id: int, db: Session = Depends(get_db)):
     """查询单个商品"""
-    item = crud.get_product(db, product_id)
+    item = crud.get_item(db, product_id)
     if item is None:
         raise HTTPException(status_code=404, detail='商品不存在')
-    return {'code': 0, 'data': ProductOut.model_validate(item).model_dump()}
+    return {'code': 0, 'data': ItemOut.model_validate(item).model_dump()}
 
 
 @app.post('/add')
-def add_product(product: ProductCreate, db: Session = Depends(get_db)):
+def add_product(item: ItemCreate, db: Session = Depends(get_db)):
     """新增商品"""
-    item = crud.create_product(db, product)
+    obj = crud.create_item(db, item)
     return {'code': 0, 'message': '添加成功',
-            'data': ProductOut.model_validate(item).model_dump()}
+            'data': ItemOut.model_validate(obj).model_dump()}
 
 
 @app.put('/update/{product_id}')
-def update_product(product_id: int, product: ProductUpdate, db: Session = Depends(get_db)):
+def update_product(product_id: int, item: ItemUpdate, db: Session = Depends(get_db)):
     """修改商品"""
-    item = crud.update_product(db, product_id, product)
-    if item is None:
+    obj = crud.update_item(db, product_id, item)
+    if obj is None:
         raise HTTPException(status_code=404, detail='商品不存在')
     return {'code': 0, 'message': '修改成功',
-            'data': ProductOut.model_validate(item).model_dump()}
+            'data': ItemOut.model_validate(obj).model_dump()}
 
 
 @app.delete('/delete/{product_id}')
 def delete_product(product_id: int, db: Session = Depends(get_db)):
     """删除商品"""
-    item = crud.delete_product(db, product_id)
-    if item is None:
+    obj = crud.delete_item(db, product_id)
+    if obj is None:
         raise HTTPException(status_code=404, detail='商品不存在')
     return {'code': 0, 'message': '删除成功',
-            'data': ProductOut.model_validate(item).model_dump()}
+            'data': ItemOut.model_validate(obj).model_dump()}
 
 
 if __name__ == '__main__':

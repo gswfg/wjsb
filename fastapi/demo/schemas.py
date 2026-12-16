@@ -3,23 +3,23 @@ from typing import Optional
 from pydantic import BaseModel, ConfigDict
 
 
-class ProductBase(BaseModel):
+class ItemBase(BaseModel):
     name: str
     price: float
 
 
-class ProductCreate(ProductBase):
+class ItemCreate(ItemBase):
     """新增商品时的请求体"""
 
 
-class ProductUpdate(BaseModel):
+class ItemUpdate(BaseModel):
     """修改商品时的请求体：字段都可以不传"""
 
     name: Optional[str] = None
     price: Optional[float] = None
 
 
-class ProductOut(ProductBase):
+class ItemOut(ItemBase):
     """返回给前端的商品数据"""
 
     id: int

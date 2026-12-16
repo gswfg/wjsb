@@ -1,47 +1,47 @@
 from sqlalchemy.orm import Session
 
-from models import Product
-from schemas import ProductCreate, ProductUpdate
+from models import Item
+from schemas import ItemCreate, ItemUpdate
 
 
-def get_products(db: Session):
+def get_items(db: Session):
     """查询所有商品"""
-    return db.query(Product).order_by(Product.id).all()
+    return db.query(Item).order_by(Item.id).all()
 
 
-def get_product(db: Session, product_id: int):
+def get_item(db: Session, item_id: int):
     """按 id 查询单个商品，不存在返回 None"""
-    return db.query(Product).filter(Product.id == product_id).first()
+    return db.query(Item).filter(Item.id == item_id).first()
 
 
-def create_product(db: Session, product: ProductCreate):
+def create_item(db: Session, item: ItemCreate):
     """新增商品"""
-    item = Product(name=product.name, price=product.price)
-    db.add(item)
+    obj = Item(name=item.name, price=item.price)
+    db.add(obj)
     db.commit()
-    db.refresh(item)
-    return item
+    db.refresh(obj)
+    return obj
 
 
-def update_product(db: Session, product_id: int, product: ProductUpdate):
+def update_item(db: Session, item_id: int, item: ItemUpdate):
     """修改商品，只改传进来的字段"""
-    item = get_product(db, product_id)
-    if item is None:
+    obj = get_item(db, item_id)
+    if obj is None:
         return None
-    if product.name is not None:
-        item.name = product.name
-    if product.price is not None:
-        item.price = product.price
+    if item.name is not None:
+        obj.name = item.name
+    if item.price is not None:
+        obj.price = item.price
     db.commit()
-    db.refresh(item)
-    return item
+    db.refresh(obj)
+    return obj
 
 
-def delete_product(db: Session, product_id: int):
+def delete_item(db: Session, item_id: int):
     """删除商品，返回被删除的记录；不存在返回 None"""
-    item = get_product(db, product_id)
-    if item is None:
+    obj = get_item(db, item_id)
+    if obj is None:
         return None
-    db.delete(item)
+    db.delete(obj)
     db.commit()
-    return item
+    return obj
