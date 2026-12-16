@@ -8,7 +8,9 @@ from database import engine, get_db
 
 models.Base.metadata.create_all(bind=engine)
 
-app = FastAPI(title='文具商品管理 CRUD 接口（FastAPI + MySQL）', version='3.0.0')
+app = FastAPI(title='文具商品管理系统',
+              description='基于 FastAPI + MySQL 的文具商品管理 API',
+              version='1.0.0')
 
 
 @app.get('/')
@@ -23,6 +25,14 @@ def read_items(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
     return crud.get_items(db, skip=skip, limit=limit)
 
 
+# ---------- 新增 ----------
+@app.post('/items', response_model=schemas.ItemResponse)
+def create_item(item: schemas.ItemCreate, db: Session = Depends(get_db)):
+    """创建新商品"""
+    return crud.create_item(db=db, item=item)
+
+
+# ---------- 查询单个 ----------
 @app.get('/items/{item_id}', response_model=schemas.ItemResponse)
 def read_item(item_id: int, db: Session = Depends(get_db)):
     """根据 ID 获取单个商品"""
@@ -30,13 +40,6 @@ def read_item(item_id: int, db: Session = Depends(get_db)):
     if db_item is None:
         raise HTTPException(status_code=404, detail='商品不存在')
     return db_item
-
-
-# ---------- 新增 ----------
-@app.post('/items', response_model=schemas.ItemResponse)
-def create_item(item: schemas.ItemCreate, db: Session = Depends(get_db)):
-    """创建新商品"""
-    return crud.create_item(db=db, item=item)
 
 
 # ---------- 修改 ----------
