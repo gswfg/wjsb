@@ -2,7 +2,7 @@ import os
 
 from config import DEFAULT_MODE_FILE, MODE_LABELS, MODEL_DIR
 
-from predictor import Predictor  # noqa: E402  config 已把旧 backend 加进 sys.path
+from .predictor import Predictor
 
 _predictor = None
 

@@ -1,11 +1,9 @@
 import os
-import sys
 
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # fastapi/web
-PROJECT_DIR = os.path.dirname(os.path.dirname(BASE_DIR))       # 项目根目录
-WEB_DIR = os.path.join(PROJECT_DIR, 'stationery_recognition_web')
-OLD_BACKEND = os.path.join(WEB_DIR, 'backend')
-sys.path.insert(0, OLD_BACKEND)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))            # wj_recognition_web/backend
+WEB_ROOT = os.path.dirname(BASE_DIR)                              # wj_recognition_web
+WORKSPACE_DIR = os.path.dirname(WEB_ROOT)                         # 文具分类（项目根目录）
+RECOGNITION_DIR = os.path.join(WORKSPACE_DIR, 'wj_recognition')
 
 # 读取 .env（装了 python-dotenv 才会生效，没有也能用默认值）
 try:
@@ -20,10 +18,11 @@ MYSQL_USER = os.environ.get('MYSQL_USER', 'root')
 MYSQL_PASSWORD = os.environ.get('MYSQL_PASSWORD', '123456')
 MYSQL_DATABASE = os.environ.get('MYSQL_DATABASE', 'fastapi_db')
 
-MODEL_DIR = os.path.join(PROJECT_DIR, 'models')
-UPLOAD_DIR = os.path.join(OLD_BACKEND, 'data', 'uploads')
-DEFAULT_MODE_FILE = os.path.join(OLD_BACKEND, 'data', 'default_mode.txt')
+MODEL_DIR = os.path.join(RECOGNITION_DIR, 'models')
+UPLOAD_DIR = os.path.join(BASE_DIR, 'media')
+DEFAULT_MODE_FILE = os.path.join(BASE_DIR, 'data', 'default_mode.txt')
 os.makedirs(UPLOAD_DIR, exist_ok=True)
+os.makedirs(os.path.dirname(DEFAULT_MODE_FILE), exist_ok=True)
 
 SESSION_SECRET = os.environ.get('SESSION_SECRET', 'stationery-web-secret-2026')
 
@@ -52,4 +51,4 @@ MODEL_FILENAME_MAP = {
     'resnet50_scratch': 'resnet50_scratch_stationery_model.pth',
 }
 
-FRONTEND_DIST = os.path.join(BASE_DIR, 'frontend', 'dist')
+FRONTEND_DIST = os.path.join(WEB_ROOT, 'frontend', 'dist')

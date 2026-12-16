@@ -1,4 +1,4 @@
-﻿# Python
+# Python
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -11,28 +11,28 @@ __pycache__/
 stationery_images/
 stationery_images_split/
 
-# 中间模型（保留两个最终模型）
-models/*.pth
-!models/stationery_classification_model.pth
-!models/distilled_stationery_model.pth
-!models/resnet18_stationery_model.pth
-!models/distilled_resnet18_model.pth
+# 模型权重（保留 4 个；AlexNet / ResNet50 未入仓库）
+wj_recognition/models/*.pth
+!wj_recognition/models/stationery_classification_model.pth
+!wj_recognition/models/distilled_stationery_model.pth
+!wj_recognition/models/resnet18_stationery_model.pth
+!wj_recognition/models/distilled_resnet18_model.pth
 
 # 日志与临时文件
 *.log
 *_log.txt
 *log.txt
-backend/data/
-stationery_recognition_web/backend/data/
 *.db
 *.sqlite3
+
+# Web 后端运行数据
+wj_recognition_web/backend/data/
+wj_recognition_web/backend/media/
 
 # 编辑器
 .idea/
 .vscode/
 .DS_Store
-
-
 
 # 前端依赖与构建产物
 node_modules/

@@ -1,0 +1,53 @@
+# 文具图像识别 · FastAPI + Vue 版
+
+结构（与识别项目同级）：
+
+```
+wj_recognition_web/
+├── README.md
+├── stationery_web.postman_collection.json
+├── backend/                 # FastAPI 模块化后端
+│   ├── main.py / config.py / database.py / models.py / schemas.py
+│   ├── security.py / deps.py / seed.py
+│   ├── routers/             # auth / predict / records / profile / feedback / admin
+│   ├── services/            # predictor_service / predictor / helpers
+│   ├── media/               # 上传图片（运行时生成）
+│   ├── data/                # 默认模式等运行数据
+│   ├── .env.example         # 环境变量示例（.env 不入库）
+│   ├── init_db.sql / requirements.txt
+└── frontend/                # Vue 3 + Vue Router + Axios
+    ├── index.html / package.json / vite.config.js
+    └── src/                 # App.vue / router.js / store.js / style.css / views/
+```
+
+## 运行
+
+```powershell
+# 后端（5001，已构建好的 Vue 页面由它托管）
+cd wj_recognition_web\backend
+..\..\wj_recognition\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 5001
+```
+
+打开 http://127.0.0.1:5001 ，接口文档 http://127.0.0.1:5001/docs 。管理员 `admin / admin123`。
+
+### 前端开发（可选）
+
+```powershell
+cd wj_recognition_web\frontend
+npm install
+npm run dev       # http://127.0.0.1:5174，/api、/uploads 代理到 5001
+npm run build     # 生成 dist，后端自动托管
+```
+
+## 数据库
+
+MySQL：`127.0.0.1:3306`，用户 `root`，密码 `123456`，库 `fastapi_db`（`config.py` / `.env` 可改，见 `.env.example`）。
+表：`users`、`records`、`feedback`、`logs`；启动时 `seed.py` 自动建表并初始化管理员。
+
+## 用 Postman 测试
+
+1. 启动服务（5001）
+2. Postman → Import → 选本目录的 `stationery_web.postman_collection.json`
+3. 先点「登录（管理员）」，Postman 自动保存 session cookie
+4. 再测试模型、识别、记录、个人中心、反馈、管理后台接口
+5. 「图片识别」需在 Body 的 image 字段重新选一张本地图片（项目 `wj_recognition/images/` 下）

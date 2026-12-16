@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "文具识别 Web（FastAPI + Vue 版）",
-    "description": "对应 fastapi/web，地址 http://127.0.0.1:5001",
+    "description": "对应 wj_recognition_web/backend，地址 http://127.0.0.1:5001",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
