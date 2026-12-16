@@ -63,3 +63,12 @@ curl -X DELETE http://127.0.0.1:8000/delete/3
 5. 每个请求的 **Tests** 标签页有断言，绿色表示通过
 
 也可以在 Postman 的 Collection → ... → **Run collection** 一键跑完整个集合。
+
+
+## 数据库：MySQL
+
+`main.py` 已把 `fake_db` 换成 MySQL 的 `products` 表：
+
+- 连接配置在 `fastapi/mysql_config.py`（默认 root / 1234，库名 `stationery`）
+- 启动时自动建库、建表，表为空时插入 两条初始数据（笔 5、本子 3）
+- 需要 `pip install pymysql cryptography`，并保证 MySQL 服务已启动

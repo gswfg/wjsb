@@ -66,7 +66,7 @@ python -m venv .venv
 .\.venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install numpy pillow opencv-python requests matplotlib tqdm flask
-pip install fastapi "uvicorn[standard]" python-multipart jinja2
+pip install fastapi "uvicorn[standard]" python-multipart jinja2 pymysql cryptography
 ```
 
 ## 运行流程

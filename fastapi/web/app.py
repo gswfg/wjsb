@@ -21,8 +21,9 @@ PROJECT_DIR = os.path.dirname(os.path.dirname(BASE_DIR))       # 项目根目录
 WEB_DIR = os.path.join(PROJECT_DIR, 'stationery_recognition_web')
 OLD_BACKEND = os.path.join(WEB_DIR, 'backend')
 sys.path.insert(0, OLD_BACKEND)
+sys.path.insert(0, BASE_DIR)
 
-import db                      # noqa: E402  复用 SQLite 数据层
+import mysql_db as db          # noqa: E402  MySQL 数据层
 from predictor import Predictor  # noqa: E402  复用模型预测
 
 MODEL_DIR = os.path.join(PROJECT_DIR, 'models')
@@ -60,7 +61,7 @@ def current_user(request: Request):
     user_id = request.session.get('user_id')
     if not user_id:
         return None
-    return db.query_one('SELECT * FROM users WHERE id = ?', (user_id,))
+    return db.query_one('SELECT * FROM users WHERE id = %s', (user_id,))
 
 
 def flash(request: Request, message: str, category: str = 'message'):
@@ -174,7 +175,7 @@ def index(request: Request):
     user = current_user(request)
     if user is None:
         return login_redirect(request)
-    recent = db.query('SELECT * FROM records WHERE user_id = ? ORDER BY id DESC LIMIT 6',
+    recent = db.query('SELECT * FROM records WHERE user_id = %s ORDER BY id DESC LIMIT 6',
                       (user['id'],))
     return templates.TemplateResponse(request, 'index.html', {
         'user': user, 'recent': recent, 'modes': MODE_LABELS,
@@ -193,7 +194,7 @@ async def login_post(request: Request):
     username = str(form.get('username', '')).strip().lower()
     password = str(form.get('password', ''))
 
-    user = db.query_one('SELECT * FROM users WHERE lower(username) = ?', (username,))
+    user = db.query_one('SELECT * FROM users WHERE lower(username) = %s', (username,))
     if user is None or not check_password_hash(user['password'], password):
         flash(request, '用户名或密码错误', 'error')
     elif not user['is_active']:
@@ -225,11 +226,11 @@ async def register_post(request: Request):
         flash(request, '密码至少 4 个字符', 'error')
     elif password != confirm:
         flash(request, '两次输入的密码不一致', 'error')
-    elif db.query_one('SELECT id FROM users WHERE lower(username) = ?', (username,)):
+    elif db.query_one('SELECT id FROM users WHERE lower(username) = %s', (username,)):
         flash(request, '用户名已存在', 'error')
     else:
         db.execute(
-            'INSERT INTO users (username, password, role, is_active, created_at) VALUES (?, ?, ?, ?, ?)',
+            'INSERT INTO users (username, password, role, is_active, created_at) VALUES (%s, %s, %s, %s, %s)',
             (username, generate_password_hash(password), 'user', 1, db.now()))
         flash(request, '注册成功，请登录', 'success')
         return RedirectResponse('/login', status_code=303)
@@ -269,7 +270,7 @@ async def api_predict(request: Request, mode: str = Form(None),
 
         db.execute(
             'INSERT INTO records (user_id, mode, predicted, confidence, image, created_at) '
-            'VALUES (?, ?, ?, ?, ?, ?)',
+            'VALUES (%s, %s, %s, %s, %s, %s)',
             (user['id'], result['mode'], result['class'], result['confidence'], filename, db.now()))
         db.log_action(user['id'], '预测',
                       f'{MODE_LABELS.get(result["mode"], result["mode"])} 预测为 {result["class"]}')
@@ -300,7 +301,7 @@ def history(request: Request, page: int = 1):
     total = db.count_records(user_id=user['id'])
     page, pages, offset = paginate(total, page, 8)
     records = db.query(
-        'SELECT * FROM records WHERE user_id = ? ORDER BY id DESC LIMIT 8 OFFSET ?',
+        'SELECT * FROM records WHERE user_id = %s ORDER BY id DESC LIMIT 8 OFFSET %s',
         (user['id'], offset))
     stats = db.class_distribution(user_id=user['id'])
     return templates.TemplateResponse(request, 'history.html', {
@@ -314,10 +315,10 @@ def delete_record(request: Request, record_id: int):
     user = current_user(request)
     if user is None:
         return login_redirect(request)
-    record = db.query_one('SELECT * FROM records WHERE id = ? AND user_id = ?',
+    record = db.query_one('SELECT * FROM records WHERE id = %s AND user_id = %s',
                           (record_id, user['id']))
     if record:
-        db.execute('DELETE FROM records WHERE id = ?', (record_id,))
+        db.execute('DELETE FROM records WHERE id = %s', (record_id,))
         flash(request, '记录已删除', 'success')
     else:
         flash(request, '记录不存在', 'error')
@@ -331,7 +332,7 @@ def profile(request: Request):
         return login_redirect(request)
     total = db.count_records(user_id=user['id'])
     stats = db.class_distribution(user_id=user['id'])
-    feedbacks = db.query('SELECT * FROM feedback WHERE user_id = ? ORDER BY id DESC', (user['id'],))
+    feedbacks = db.query('SELECT * FROM feedback WHERE user_id = %s ORDER BY id DESC', (user['id'],))
     return templates.TemplateResponse(request, 'profile.html', {
         'user': user, 'total': total, 'stats': stats, 'feedbacks': feedbacks,
     })
@@ -354,7 +355,7 @@ async def profile_post(request: Request):
     elif new_password != confirm:
         flash(request, '两次输入的新密码不一致', 'error')
     else:
-        db.execute('UPDATE users SET password = ? WHERE id = ?',
+        db.execute('UPDATE users SET password = %s WHERE id = %s',
                    (generate_password_hash(new_password), user['id']))
         db.log_action(user['id'], '修改密码', '用户修改了自己的密码')
         flash(request, '密码修改成功', 'success')
@@ -366,7 +367,7 @@ def feedback(request: Request):
     user = current_user(request)
     if user is None:
         return login_redirect(request)
-    items = db.query('SELECT * FROM feedback WHERE user_id = ? ORDER BY id DESC', (user['id'],))
+    items = db.query('SELECT * FROM feedback WHERE user_id = %s ORDER BY id DESC', (user['id'],))
     return templates.TemplateResponse(request, 'feedback.html', {'user': user, 'items': items})
 
 
@@ -381,7 +382,7 @@ async def feedback_post(request: Request):
         flash(request, '反馈内容太短', 'error')
     else:
         db.execute('INSERT INTO feedback (user_id, content, status, created_at) '
-                   'VALUES (?, ?, ?, ?)', (user['id'], content, '待处理', db.now()))
+                   'VALUES (%s, %s, %s, %s)', (user['id'], content, '待处理', db.now()))
         db.log_action(user['id'], '反馈', content[:50])
         flash(request, '反馈已提交', 'success')
     return RedirectResponse('/feedback', status_code=303)
@@ -402,7 +403,7 @@ def admin_dashboard(request: Request):
     users_count = db.query_one('SELECT COUNT(*) AS c FROM users')['c']
     records_count = db.query_one('SELECT COUNT(*) AS c FROM records')['c']
     today = db.now()[:10]
-    today_count = db.query_one('SELECT COUNT(*) AS c FROM records WHERE created_at LIKE ?',
+    today_count = db.query_one('SELECT COUNT(*) AS c FROM records WHERE created_at LIKE %s',
                                (today + '%',))['c']
     feedback_count = db.query_one(
         "SELECT COUNT(*) AS c FROM feedback WHERE status = '待处理'")['c']
@@ -426,7 +427,7 @@ def admin_users(request: Request, q: str = ''):
     if not admin_ok(request):
         return login_redirect(request)
     if q:
-        users = db.query('SELECT * FROM users WHERE username LIKE ? ORDER BY id', ('%' + q + '%',))
+        users = db.query('SELECT * FROM users WHERE username LIKE %s ORDER BY id', ('%' + q + '%',))
     else:
         users = db.query('SELECT * FROM users ORDER BY id')
     return templates.TemplateResponse(request, 'admin.html', {
@@ -439,7 +440,7 @@ def admin_user_action(request: Request, user_id: int, action: str):
     user = current_user(request)
     if not admin_ok(request):
         return login_redirect(request)
-    target = db.query_one('SELECT * FROM users WHERE id = ?', (user_id,))
+    target = db.query_one('SELECT * FROM users WHERE id = %s', (user_id,))
     if target is None:
         flash(request, '用户不存在', 'error')
         return RedirectResponse('/admin/users', status_code=303)
@@ -449,19 +450,19 @@ def admin_user_action(request: Request, user_id: int, action: str):
 
     if action == 'toggle':
         new_state = 0 if target['is_active'] else 1
-        db.execute('UPDATE users SET is_active = ? WHERE id = ?', (new_state, user_id))
+        db.execute('UPDATE users SET is_active = %s WHERE id = %s', (new_state, user_id))
         db.log_action(user['id'], '用户管理',
                       f'{"启用" if new_state else "禁用"} 用户 {target["username"]}')
         flash(request, '已' + ('启用' if new_state else '禁用'), 'success')
     elif action == 'reset':
-        db.execute('UPDATE users SET password = ? WHERE id = ?',
+        db.execute('UPDATE users SET password = %s WHERE id = %s',
                    (generate_password_hash('123456'), user_id))
         db.log_action(user['id'], '用户管理', f'重置 {target["username"]} 的密码')
         flash(request, '密码已重置为 123456', 'success')
     elif action == 'delete':
-        db.execute('DELETE FROM records WHERE user_id = ?', (user_id,))
-        db.execute('DELETE FROM feedback WHERE user_id = ?', (user_id,))
-        db.execute('DELETE FROM users WHERE id = ?', (user_id,))
+        db.execute('DELETE FROM records WHERE user_id = %s', (user_id,))
+        db.execute('DELETE FROM feedback WHERE user_id = %s', (user_id,))
+        db.execute('DELETE FROM users WHERE id = %s', (user_id,))
         db.log_action(user['id'], '用户管理', f'删除用户 {target["username"]}')
         flash(request, '用户已删除', 'success')
     return RedirectResponse('/admin/users', status_code=303)
@@ -576,7 +577,7 @@ def admin_feedback_done(request: Request, feedback_id: int):
     user = current_user(request)
     if not admin_ok(request):
         return login_redirect(request)
-    db.execute("UPDATE feedback SET status = '已处理' WHERE id = ?", (feedback_id,))
+    db.execute("UPDATE feedback SET status = '已处理' WHERE id = %s", (feedback_id,))
     db.log_action(user['id'], '反馈管理', f'处理反馈 #{feedback_id}')
     flash(request, '已标记为处理完成', 'success')
     return RedirectResponse('/admin/feedback', status_code=303)

@@ -23,3 +23,28 @@ cd fastapi\web
 
 > 注意：Postman 默认会自动跟随 303 跳转，登录成功后会返回管理后台页；
 > 如果不跟随，状态码是 303、Location 是 /admin，同样算成功。
+
+
+## 数据库：MySQL
+
+FastAPI 网页版使用 MySQL（`fastapi/web/mysql_db.py`），Flask 版仍用 SQLite，两边互不影响。
+
+- 默认连接：`127.0.0.1:3306`，用户 `root`，密码 `1234`，库名 `stationery`
+- 可在 `fastapi/mysql_config.py` 里改，或用环境变量覆盖：
+  `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE`
+- 首次启动会自动建库、建表（users / records / feedback / logs）并初始化 admin / admin123
+
+依赖：
+
+```powershell
+pip install pymysql cryptography
+```
+
+从旧 SQLite 迁移已有数据（账号、识别记录、日志）：
+
+```powershell
+cd fastapi
+..\.venv\Scripts\python.exe migrate_sqlite_to_mysql.py
+```
+
+> 需要本机已安装并启动 MySQL 8.x。

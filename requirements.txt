@@ -21,7 +21,9 @@ tqdm
 fastapi
 uvicorn
 python-multipart
-jinja2 版）---
+jinja2
+pymysql
+cryptography 版）---
 PyQt5
 
 # --- FastAPI 网页版 ---
@@ -29,6 +31,8 @@ fastapi
 uvicorn
 python-multipart
 jinja2
+pymysql
+cryptography
 
 # ============================================================
 # 安装顺序（在 wj_recognition 目录下执行）：
