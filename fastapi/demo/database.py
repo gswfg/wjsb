@@ -1,39 +1,18 @@
-import os
-import sys
-from urllib.parse import quote_plus
-
-import pymysql
 from sqlalchemy import create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker
 
-# 读取 fastapi/mysql_config.py 里的 MySQL 配置
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-from mysql_config import (MYSQL_HOST, MYSQL_PORT, MYSQL_USER,
-                          MYSQL_PASSWORD, MYSQL_DATABASE)  # noqa: E402
+# 数据库连接配置
+# 格式：mysql+pymysql://用户名:密码@主机地址:端口/数据库名
+SQLALCHEMY_DATABASE_URL = "mysql+pymysql://root:1234@localhost:3306/fastapi_db"
 
+# 创建数据库引擎
+engine = create_engine(SQLALCHEMY_DATABASE_URL, pool_pre_ping=True, pool_recycle=3600)
 
-def ensure_database():
-    """数据库不存在时先创建"""
-    conn = pymysql.connect(host=MYSQL_HOST, port=MYSQL_PORT, user=MYSQL_USER,
-                           password=MYSQL_PASSWORD, charset='utf8mb4', autocommit=True)
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                "CREATE DATABASE IF NOT EXISTS `%s` CHARACTER SET utf8mb4 "
-                "COLLATE utf8mb4_unicode_ci" % MYSQL_DATABASE)
-    finally:
-        conn.close()
-
-
-ensure_database()
-
-DATABASE_URL = (
-    f'mysql+pymysql://{MYSQL_USER}:{quote_plus(MYSQL_PASSWORD)}@'
-    f'{MYSQL_HOST}:{MYSQL_PORT}/{MYSQL_DATABASE}?charset=utf8mb4'
-)
-
-engine = create_engine(DATABASE_URL, echo=False, pool_pre_ping=True, pool_recycle=3600)
+# 创建会话工厂
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+# 模型基类
 Base = declarative_base()
 
 
