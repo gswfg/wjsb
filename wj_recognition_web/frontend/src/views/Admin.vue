@@ -136,6 +136,40 @@ async function doneFeedback(id) {
   }
 }
 
+
+async function deleteRecord(id) {
+  if (!window.confirm('确定删除这条识别记录吗？')) return
+  try {
+    const res = await api.delete(`/api/admin/records/${id}`)
+    setMsg(res.data)
+    await load()
+  } catch (e) {
+    setErr(e)
+  }
+}
+
+async function deleteModel(key) {
+  if (!window.confirm(`确定删除模型文件「${models.value.modes[key]}」吗？`)) return
+  try {
+    const res = await api.delete(`/api/admin/models/${key}`)
+    setMsg(res.data)
+    await load()
+  } catch (e) {
+    setErr(e)
+  }
+}
+
+async function deleteFeedback(id) {
+  if (!window.confirm('确定删除这条反馈吗？')) return
+  try {
+    const res = await api.delete(`/api/admin/feedback/${id}`)
+    setMsg(res.data)
+    await load()
+  } catch (e) {
+    setErr(e)
+  }
+}
+
 onMounted(load)
 </script>
 
@@ -216,7 +250,7 @@ onMounted(load)
         <a class="btn small" href="/api/admin/records/export">导出 CSV</a>
       </div>
       <table>
-        <thead><tr><th>ID</th><th>图片</th><th>用户</th><th>类别</th><th>置信度</th><th>模式</th><th>时间</th></tr></thead>
+        <thead><tr><th>ID</th><th>图片</th><th>用户</th><th>类别</th><th>置信度</th><th>模式</th><th>时间</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="item in records.items" :key="item.id">
             <td>{{ item.id }}</td>
@@ -226,8 +260,9 @@ onMounted(load)
             <td>{{ item.confidence }}%</td>
             <td>{{ item.mode_label }}</td>
             <td>{{ item.created_at }}</td>
+            <td><button class="btn small danger" @click="deleteRecord(item.id)">删除</button></td>
           </tr>
-          <tr v-if="records.items.length === 0"><td colspan="7" class="muted center">暂无记录</td></tr>
+          <tr v-if="records.items.length === 0"><td colspan="8" class="muted center">暂无记录</td></tr>
         </tbody>
       </table>
       <div class="pager">
@@ -257,7 +292,7 @@ onMounted(load)
         <button class="btn small" @click="uploadModel">上传</button>
       </div>
       <table>
-        <thead><tr><th>模型</th><th>状态</th><th>架构</th><th>准确率</th><th>轮数</th><th>大小(MB)</th><th>更新时间</th></tr></thead>
+        <thead><tr><th>模型</th><th>状态</th><th>架构</th><th>准确率</th><th>轮数</th><th>大小(MB)</th><th>更新时间</th><th>操作</th></tr></thead>
         <tbody>
           <tr v-for="(info, key) in models.model_info" :key="key">
             <td>{{ models.modes[key] }}</td>
@@ -267,6 +302,7 @@ onMounted(load)
             <td>{{ info ? info.epochs : '-' }}</td>
             <td>{{ info ? info.file_size : '-' }}</td>
             <td>{{ info ? info.updated_at : '-' }}</td>
+            <td><button v-if="info" class="btn small danger" @click="deleteModel(key)">删除</button><span v-else>-</span></td>
           </tr>
         </tbody>
       </table>
@@ -283,7 +319,10 @@ onMounted(load)
             <td>{{ item.content }}</td>
             <td>{{ item.status }}</td>
             <td>{{ item.created_at }}</td>
-            <td><button class="btn small" :disabled="item.status === '已处理'" @click="doneFeedback(item.id)">标记已处理</button></td>
+            <td class="btn-row">
+              <button class="btn small" :disabled="item.status === '已处理'" @click="doneFeedback(item.id)">标记已处理</button>
+              <button class="btn small danger" @click="deleteFeedback(item.id)">删除</button>
+            </td>
           </tr>
         </tbody>
       </table>

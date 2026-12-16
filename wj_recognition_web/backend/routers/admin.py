@@ -7,7 +7,7 @@ from fastapi.responses import Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from config import MODE_LABELS, MODEL_DIR, MODEL_FILENAME_MAP
+from config import MODE_LABELS, MODEL_DIR, MODEL_FILENAME_MAP, UPLOAD_DIR
 from database import get_db, now
 from deps import require_admin
 from models import Feedback, Log, Record, User
@@ -127,6 +127,28 @@ def export_records(admin=Depends(require_admin), db: Session = Depends(get_db)):
                     headers={'Content-Disposition': 'attachment; filename=records.csv'})
 
 
+
+
+@router.delete('/records/{record_id}')
+def delete_record(record_id: int, admin=Depends(require_admin),
+                  db: Session = Depends(get_db)):
+    """删除一条识别记录（图片没有其他记录引用时一并删除）"""
+    record = db.query(Record).filter(Record.id == record_id).first()
+    if record is None:
+        raise HTTPException(status_code=404, detail='记录不存在')
+    image = record.image
+    predicted = record.predicted
+    db.delete(record)
+    _log(db, admin, '识别记录', f'删除记录 #{record_id}（{predicted}）')
+    db.commit()
+    if image and db.query(Record).filter(Record.image == image).count() == 0:
+        try:
+            os.remove(os.path.join(UPLOAD_DIR, image))
+        except OSError:
+            pass
+    return {'ok': True, 'message': '记录已删除'}
+
+
 @router.get('/models')
 def admin_models(admin=Depends(require_admin)):
     predictor = get_predictor()
@@ -148,6 +170,26 @@ async def upload_model(role: str = Form('cnn'), model_file: UploadFile = File(No
     with open(os.path.join(MODEL_DIR, filename), 'wb') as f:
         f.write(model_file.file.read())
     return {'ok': True, 'message': '模型已上传并生效'}
+
+
+@router.delete('/models/{role}')
+def delete_model(role: str, admin=Depends(require_admin), db: Session = Depends(get_db)):
+    """删除某个模型的权重文件；如果它是默认模式，默认模式切回集成"""
+    filename = MODEL_FILENAME_MAP.get(role)
+    if filename is None:
+        raise HTTPException(status_code=400, detail='模型标识不正确')
+    path = os.path.join(MODEL_DIR, filename)
+    if not os.path.isfile(path):
+        raise HTTPException(status_code=404, detail='该模型文件不存在')
+    os.remove(path)
+    label = MODE_LABELS.get(role, role)
+    message = f'模型文件「{label}」已删除'
+    if get_default_mode() == role:
+        set_default_mode('ensemble')
+        message += '，默认模式已切回八模型集成'
+    _log(db, admin, '模型管理', f'删除模型文件 {filename}')
+    db.commit()
+    return {'ok': True, 'message': message}
 
 
 @router.post('/models/default')
@@ -177,6 +219,19 @@ def feedback_done(feedback_id: int, admin=Depends(require_admin),
     _log(db, admin, '反馈管理', f'处理反馈 #{feedback_id}')
     db.commit()
     return {'ok': True, 'message': '已标记为处理完成'}
+
+
+@router.delete('/feedback/{feedback_id}')
+def delete_feedback(feedback_id: int, admin=Depends(require_admin),
+                    db: Session = Depends(get_db)):
+    """删除一条反馈"""
+    item = db.query(Feedback).filter(Feedback.id == feedback_id).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail='反馈不存在')
+    db.delete(item)
+    _log(db, admin, '反馈管理', f'删除反馈 #{feedback_id}')
+    db.commit()
+    return {'ok': True, 'message': '反馈已删除'}
 
 
 @router.get('/logs')
