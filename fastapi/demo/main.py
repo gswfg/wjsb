@@ -1,4 +1,5 @@
 from fastapi import Depends, FastAPI, HTTPException
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 import crud
@@ -11,6 +12,15 @@ models.Base.metadata.create_all(bind=engine)
 app = FastAPI(title='文具商品管理系统',
               description='基于 FastAPI + MySQL 的文具商品管理 API',
               version='1.0.0')
+
+# 允许 Vue 前端（5173）跨域访问
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=['http://localhost:5173', 'http://127.0.0.1:5173'],
+    allow_credentials=True,
+    allow_methods=['*'],
+    allow_headers=['*'],
+)
 
 
 @app.get('/')
