@@ -11,8 +11,8 @@ uv add fastapi "uvicorn[standard]"
 ## 运行
 
 ```powershell
-cd fastapi_demo
-..\.venv\Scripts\python.exe -m uvicorn main:app --reload
+cd fastapi\demo
+..\..\.venv\Scripts\python.exe -m uvicorn main:app --reload
 ```
 
 启动后打开：

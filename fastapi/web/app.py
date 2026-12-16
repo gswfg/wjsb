@@ -16,9 +16,9 @@ from werkzeug.security import check_password_hash, generate_password_hash
 from PIL import Image
 
 # ---------- 路径与复用 Flask 版的数据层 ----------
-BASE_DIR = os.path.dirname(os.path.abspath(__file__))
-WEB_DIR = os.path.dirname(BASE_DIR)
-PROJECT_DIR = os.path.dirname(WEB_DIR)
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))          # fastapi/web
+PROJECT_DIR = os.path.dirname(os.path.dirname(BASE_DIR))       # 项目根目录
+WEB_DIR = os.path.join(PROJECT_DIR, 'stationery_recognition_web')
 OLD_BACKEND = os.path.join(WEB_DIR, 'backend')
 sys.path.insert(0, OLD_BACKEND)
 

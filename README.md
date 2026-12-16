@@ -50,9 +50,11 @@ wj_recognition/
 │   ├── alexnet_stationery_model.pth          # AlexNet 教师（未入仓库，需本地训练）
 │   └── distilled_alexnet_model.pth           # AlexNet 学生（未入仓库，需本地训练）
 ├── images/                       # 演示图片
-├── stationery_recognition_web/   # Web 版
+├── fastapi/                      # FastAPI 独立目录
+│   ├── web/                      # FastAPI 网页版（用户端+管理员端）
+│   └── demo/                     # 课堂练习：商品 CRUD
+├── stationery_recognition_web/   # Flask Web 版
 │   ├── backend/                  # Flask 后端（app.py / db.py / predictor.py）
-│   ├── fastapi_backend/          # FastAPI 后端（app.py，功能与 Flask 版一致）
 │   └── frontend/                 # 模板 + 静态资源
 └── requirements.txt
 ```

@@ -1,11 +1,11 @@
 # 文具识别 Web · FastAPI 版
 
-功能与 `../backend`（Flask 版）一致，共用 `../backend/data/app.db`、`../../models/` 和上传目录。
+功能与 `stationery_recognition_web/backend`（Flask 版）一致，共用其 `data/app.db`、`models/` 和上传目录。
 
 ## 运行
 
 ```powershell
-cd stationery_recognition_web\fastapi_backend
+cd fastapi\web
 ..\..\.venv\Scripts\python.exe -m uvicorn app:app --host 127.0.0.1 --port 5001
 ```
 
