@@ -1,11 +1,24 @@
 # FastAPI 商品管理增删改查练习（老师课堂内容）
 
+## 项目结构（按老师要求）
+
+```
+fastapi/demo/
+├── main.py        # 主程序入口
+├── database.py    # 数据库连接配置（SQLAlchemy + MySQL）
+├── models.py      # 数据表模型定义
+├── schemas.py     # 数据验证模型（Pydantic）
+├── crud.py        # 数据库增删改查操作
+└── stationery_crud.postman_collection.json
+```
+
+
 ## 依赖
 
 ```powershell
-pip install fastapi "uvicorn[standard]"
+pip install fastapi "uvicorn[standard]" sqlalchemy pymysql cryptography
 # 或使用 uv
-uv add fastapi "uvicorn[standard]"
+uv add fastapi "uvicorn[standard]" sqlalchemy pymysql cryptography
 ```
 
 ## 运行

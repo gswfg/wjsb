@@ -23,7 +23,8 @@ uvicorn
 python-multipart
 jinja2
 pymysql
-cryptography 版）---
+cryptography
+sqlalchemy 版）---
 PyQt5
 
 # --- FastAPI 网页版 ---
@@ -33,6 +34,7 @@ python-multipart
 jinja2
 pymysql
 cryptography
+sqlalchemy
 
 # ============================================================
 # 安装顺序（在 wj_recognition 目录下执行）：
