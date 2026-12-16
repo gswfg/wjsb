@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "文具商品管理 CRUD（FastAPI 练习）",
-    "description": "对应 fastapi_demo/main.py，地址 http://127.0.0.1:8000",
+    "description": "对应 fastapi/demo/main.py，地址 http://127.0.0.1:8000",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -10,7 +10,7 @@
       "value": "http://127.0.0.1:8000"
     },
     {
-      "key": "product_id",
+      "key": "item_id",
       "value": "3"
     }
   ],
@@ -36,66 +36,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "pm.test('返回欢迎信息', () => pm.expect(pm.response.json().message).to.eql('Welcome to FastAPI'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "查询参数 /list?q=笔",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/list?q=笔",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "list?q=笔"
-          ]
-        },
-        "description": ""
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "pm.test('q 原样返回', () => pm.expect(pm.response.json().q).to.eql('笔'));"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "name": "路径参数 /items/3?q=1",
-      "request": {
-        "method": "GET",
-        "header": [],
-        "url": {
-          "raw": "{{base_url}}/items/3?q=1",
-          "host": [
-            "{{base_url}}"
-          ],
-          "path": [
-            "items",
-            "3?q=1"
-          ]
-        },
-        "description": ""
-      },
-      "event": [
-        {
-          "listen": "test",
-          "script": {
-            "type": "text/javascript",
-            "exec": [
-              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "pm.test('item_id 为 3', () => pm.expect(pm.response.json().item_id).to.eql(3));"
+              "pm.test('欢迎信息', () => pm.expect(pm.response.json().message).to.eql('Welcome to FastAPI'));"
             ]
           }
         }
@@ -107,12 +48,12 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/products",
+          "raw": "{{base_url}}/items",
           "host": [
             "{{base_url}}"
           ],
           "path": [
-            "products"
+            "items"
           ]
         },
         "description": ""
@@ -124,7 +65,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "pm.test('返回 data 数组', () => pm.expect(pm.response.json().data).to.be.an('array'));"
+              "pm.test('返回数组', () => pm.expect(pm.response.json()).to.be.an('array'));"
             ]
           }
         }
@@ -136,12 +77,12 @@
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/products/1",
+          "raw": "{{base_url}}/items/1",
           "host": [
             "{{base_url}}"
           ],
           "path": [
-            "products",
+            "items",
             "1"
           ]
         },
@@ -154,25 +95,25 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "pm.test('id 为 1', () => pm.expect(pm.response.json().data.id).to.eql(1));"
+              "pm.test('id 为 1', () => pm.expect(pm.response.json().id).to.eql(1));"
             ]
           }
         }
       ]
     },
     {
-      "name": "查询不存在的商品（404）",
+      "name": "查询不存在（404）",
       "request": {
         "method": "GET",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/products/999",
+          "raw": "{{base_url}}/items/99999",
           "host": [
             "{{base_url}}"
           ],
           "path": [
-            "products",
-            "999"
+            "items",
+            "99999"
           ]
         },
         "description": ""
@@ -191,6 +132,45 @@
       ]
     },
     {
+      "name": "分页查询",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{base_url}}/items?skip=0&limit=2",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "items"
+          ],
+          "query": [
+            {
+              "key": "skip",
+              "value": "0"
+            },
+            {
+              "key": "limit",
+              "value": "2"
+            }
+          ]
+        },
+        "description": ""
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
+              "pm.test('最多 2 条', () => pm.expect(pm.response.json().length).to.be.at.most(2));"
+            ]
+          }
+        }
+      ]
+    },
+    {
       "name": "新增商品",
       "request": {
         "method": "POST",
@@ -201,15 +181,15 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/add",
+          "raw": "{{base_url}}/items",
           "host": [
             "{{base_url}}"
           ],
           "path": [
-            "add"
+            "items"
           ]
         },
-        "description": "返回的 data.id 会自动保存到 {{product_id}}，后面的修改/删除直接用它",
+        "description": "返回的 id 会自动保存到 {{item_id}}，后面的修改/删除直接用它",
         "body": {
           "mode": "raw",
           "raw": "{\"name\": \"尺子\", \"price\": 4}"
@@ -223,8 +203,8 @@
             "exec": [
               "pm.test('状态码 200', () => pm.response.to.have.status(200));",
               "const json = pm.response.json();",
-              "pm.test('添加成功', () => pm.expect(json.message).to.eql('添加成功'));",
-              "pm.collectionVariables.set('product_id', json.data.id);"
+              "pm.test('返回 id 和 name', () => { pm.expect(json).to.have.property('id'); pm.expect(json.name).to.eql('尺子'); });",
+              "pm.collectionVariables.set('item_id', json.id);"
             ]
           }
         }
@@ -241,13 +221,13 @@
           }
         ],
         "url": {
-          "raw": "{{base_url}}/update/{{product_id}}",
+          "raw": "{{base_url}}/items/{{item_id}}",
           "host": [
             "{{base_url}}"
           ],
           "path": [
-            "update",
-            "{{product_id}}"
+            "items",
+            "{{item_id}}"
           ]
         },
         "description": "",
@@ -263,7 +243,7 @@
             "type": "text/javascript",
             "exec": [
               "pm.test('状态码 200', () => pm.response.to.have.status(200));",
-              "pm.test('修改成功', () => pm.expect(pm.response.json().message).to.eql('修改成功'));"
+              "pm.test('价格已修改', () => pm.expect(pm.response.json().price).to.eql(6));"
             ]
           }
         }
@@ -275,13 +255,13 @@
         "method": "DELETE",
         "header": [],
         "url": {
-          "raw": "{{base_url}}/delete/{{product_id}}",
+          "raw": "{{base_url}}/items/{{item_id}}",
           "host": [
             "{{base_url}}"
           ],
           "path": [
-            "delete",
-            "{{product_id}}"
+            "items",
+            "{{item_id}}"
           ]
         },
         "description": ""

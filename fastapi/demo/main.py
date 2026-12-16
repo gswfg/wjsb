@@ -1,31 +1,14 @@
-from contextlib import asynccontextmanager
-from typing import Optional
-
 from fastapi import Depends, FastAPI, HTTPException
 from sqlalchemy.orm import Session
 
 import crud
 import models
-from database import Base, SessionLocal, engine, get_db
-from schemas import ItemCreate, ItemResponse, ItemUpdate
+import schemas
+from database import engine, get_db
 
+models.Base.metadata.create_all(bind=engine)
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    """启动时建表；表为空时插入两条初始商品"""
-    Base.metadata.create_all(bind=engine)
-    db = SessionLocal()
-    try:
-        if db.query(models.Item).count() == 0:
-            db.add(models.Item(name='笔', price=5))
-            db.add(models.Item(name='本子', price=3))
-            db.commit()
-    finally:
-        db.close()
-    yield
-
-
-app = FastAPI(title='文具商品管理 CRUD 接口（FastAPI + MySQL）', version='2.0.0', lifespan=lifespan)
+app = FastAPI(title='文具商品管理 CRUD 接口（FastAPI + MySQL）', version='3.0.0')
 
 
 @app.get('/')
@@ -33,60 +16,47 @@ def read_root():
     return {'message': 'Welcome to FastAPI'}
 
 
-# ---------- 老师课上的基础示例 ----------
-@app.get('/list')
-def read_list(q: Optional[str] = None):
-    return {'q': q}
+# ---------- 查询 ----------
+@app.get('/items', response_model=list[schemas.ItemResponse])
+def read_items(skip: int = 0, limit: int = 100, db: Session = Depends(get_db)):
+    """查询所有商品（支持分页）"""
+    return crud.get_items(db, skip=skip, limit=limit)
 
 
-@app.get('/items/{item_id}')
-def read_item(item_id: int, q: Optional[str] = None):
-    return {'item_id': item_id, 'q': q}
-
-
-# ---------- 商品增删改查 ----------
-@app.get('/products')
-def list_products(db: Session = Depends(get_db)):
-    """查询所有商品"""
-    items = crud.get_items(db)
-    return {'code': 0, 'data': [ItemResponse.model_validate(x).model_dump() for x in items]}
-
-
-@app.get('/products/{product_id}')
-def get_product(product_id: int, db: Session = Depends(get_db)):
-    """查询单个商品"""
-    item = crud.get_item(db, product_id)
-    if item is None:
+@app.get('/items/{item_id}', response_model=schemas.ItemResponse)
+def read_item(item_id: int, db: Session = Depends(get_db)):
+    """根据 ID 获取单个商品"""
+    db_item = crud.get_item(db, item_id=item_id)
+    if db_item is None:
         raise HTTPException(status_code=404, detail='商品不存在')
-    return {'code': 0, 'data': ItemResponse.model_validate(item).model_dump()}
+    return db_item
 
 
-@app.post('/add')
-def add_product(item: ItemCreate, db: Session = Depends(get_db)):
-    """新增商品"""
-    obj = crud.create_item(db, item)
-    return {'code': 0, 'message': '添加成功',
-            'data': ItemResponse.model_validate(obj).model_dump()}
+# ---------- 新增 ----------
+@app.post('/items', response_model=schemas.ItemResponse)
+def create_item(item: schemas.ItemCreate, db: Session = Depends(get_db)):
+    """创建新商品"""
+    return crud.create_item(db=db, item=item)
 
 
-@app.put('/update/{product_id}')
-def update_product(product_id: int, item: ItemUpdate, db: Session = Depends(get_db)):
-    """修改商品"""
-    obj = crud.update_item(db, product_id, item)
-    if obj is None:
+# ---------- 修改 ----------
+@app.put('/items/{item_id}', response_model=schemas.ItemResponse)
+def update_item(item_id: int, item: schemas.ItemUpdate, db: Session = Depends(get_db)):
+    """更新商品"""
+    db_item = crud.update_item(db, item_id=item_id, item=item)
+    if db_item is None:
         raise HTTPException(status_code=404, detail='商品不存在')
-    return {'code': 0, 'message': '修改成功',
-            'data': ItemResponse.model_validate(obj).model_dump()}
+    return db_item
 
 
-@app.delete('/delete/{product_id}')
-def delete_product(product_id: int, db: Session = Depends(get_db)):
+# ---------- 删除 ----------
+@app.delete('/items/{item_id}')
+def delete_item(item_id: int, db: Session = Depends(get_db)):
     """删除商品"""
-    obj = crud.delete_item(db, product_id)
-    if obj is None:
+    db_item = crud.delete_item(db, item_id=item_id)
+    if db_item is None:
         raise HTTPException(status_code=404, detail='商品不存在')
-    return {'code': 0, 'message': '删除成功',
-            'data': ItemResponse.model_validate(obj).model_dump()}
+    return {'message': '删除成功'}
 
 
 if __name__ == '__main__':

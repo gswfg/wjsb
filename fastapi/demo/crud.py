@@ -4,9 +4,19 @@ from models import Item
 from schemas import ItemCreate, ItemUpdate
 
 
-def get_items(db: Session):
-    """查询所有商品"""
-    return db.query(Item).order_by(Item.id).all()
+def get_items(db: Session, skip: int = 0, limit: int = 100):
+    """
+    查询所有商品（支持分页）
+
+    参数:
+        db: 数据库会话
+        skip: 跳过的记录数（用于分页）
+        limit: 返回的最大记录数
+
+    返回:
+        商品列表
+    """
+    return db.query(Item).offset(skip).limit(limit).all()
 
 
 def get_item(db: Session, item_id: int):
