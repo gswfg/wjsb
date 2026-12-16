@@ -29,7 +29,7 @@ cd fastapi\web
 
 FastAPI 网页版使用 MySQL（`fastapi/web/mysql_db.py`），Flask 版仍用 SQLite，两边互不影响。
 
-- 默认连接：`127.0.0.1:3306`，用户 `root`，密码 `1234`，库名 `stationery`
+- 默认连接：`127.0.0.1:3306`，用户 `root`，密码 `1234`，库名 `fastapi_db`
 - 可在 `fastapi/mysql_config.py` 里改，或用环境变量覆盖：
   `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_USER` / `MYSQL_PASSWORD` / `MYSQL_DATABASE`
 - 首次启动会自动建库、建表（users / records / feedback / logs）并初始化 admin / admin123
