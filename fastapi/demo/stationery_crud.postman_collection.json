@@ -253,7 +253,7 @@
         "description": "",
         "body": {
           "mode": "raw",
-          "raw": "{\"price\": 6}"
+          "raw": "{\"name\": \"尺子\", \"price\": 6}"
         }
       },
       "event": [

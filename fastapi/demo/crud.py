@@ -24,14 +24,12 @@ def create_item(db: Session, item: ItemCreate):
 
 
 def update_item(db: Session, item_id: int, item: ItemUpdate):
-    """修改商品，只改传进来的字段"""
+    """修改商品（name、price 都要传）"""
     obj = get_item(db, item_id)
     if obj is None:
         return None
-    if item.name is not None:
-        obj.name = item.name
-    if item.price is not None:
-        obj.price = item.price
+    obj.name = item.name
+    obj.price = item.price
     db.commit()
     db.refresh(obj)
     return obj

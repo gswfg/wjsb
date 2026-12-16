@@ -43,7 +43,7 @@ cd fastapi\demo
 | GET | `/products` | 查询所有商品 |
 | GET | `/products/{id}` | 查询单个商品 |
 | POST | `/add` | 新增商品 `{"name": "尺子", "price": 4}` |
-| PUT | `/update/{id}` | 修改商品（name / price 可只传一个） |
+| PUT | `/update/{id}` | 修改商品（需同时传 name、price） |
 | DELETE | `/delete/{id}` | 删除商品 |
 
 ## 示例
@@ -56,7 +56,7 @@ curl http://127.0.0.1:8000/products
 curl -X POST http://127.0.0.1:8000/add -H "Content-Type: application/json" -d "{\"name\": \"尺子\", \"price\": 4}"
 
 # 修改
-curl -X PUT http://127.0.0.1:8000/update/3 -H "Content-Type: application/json" -d "{\"price\": 6}"
+curl -X PUT http://127.0.0.1:8000/update/3 -H "Content-Type: application/json" -d "{\"name\": \"尺子\", \"price\": 6}"
 
 # 删除
 curl -X DELETE http://127.0.0.1:8000/delete/3

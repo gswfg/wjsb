@@ -7,7 +7,7 @@ from sqlalchemy.orm import Session
 import crud
 import models
 from database import Base, SessionLocal, engine, get_db
-from schemas import ItemCreate, ItemOut, ItemUpdate
+from schemas import ItemCreate, ItemResponse, ItemUpdate
 
 
 @asynccontextmanager
@@ -49,7 +49,7 @@ def read_item(item_id: int, q: Optional[str] = None):
 def list_products(db: Session = Depends(get_db)):
     """查询所有商品"""
     items = crud.get_items(db)
-    return {'code': 0, 'data': [ItemOut.model_validate(x).model_dump() for x in items]}
+    return {'code': 0, 'data': [ItemResponse.model_validate(x).model_dump() for x in items]}
 
 
 @app.get('/products/{product_id}')
@@ -58,7 +58,7 @@ def get_product(product_id: int, db: Session = Depends(get_db)):
     item = crud.get_item(db, product_id)
     if item is None:
         raise HTTPException(status_code=404, detail='商品不存在')
-    return {'code': 0, 'data': ItemOut.model_validate(item).model_dump()}
+    return {'code': 0, 'data': ItemResponse.model_validate(item).model_dump()}
 
 
 @app.post('/add')
@@ -66,7 +66,7 @@ def add_product(item: ItemCreate, db: Session = Depends(get_db)):
     """新增商品"""
     obj = crud.create_item(db, item)
     return {'code': 0, 'message': '添加成功',
-            'data': ItemOut.model_validate(obj).model_dump()}
+            'data': ItemResponse.model_validate(obj).model_dump()}
 
 
 @app.put('/update/{product_id}')
@@ -76,7 +76,7 @@ def update_product(product_id: int, item: ItemUpdate, db: Session = Depends(get_
     if obj is None:
         raise HTTPException(status_code=404, detail='商品不存在')
     return {'code': 0, 'message': '修改成功',
-            'data': ItemOut.model_validate(obj).model_dump()}
+            'data': ItemResponse.model_validate(obj).model_dump()}
 
 
 @app.delete('/delete/{product_id}')
@@ -86,7 +86,7 @@ def delete_product(product_id: int, db: Session = Depends(get_db)):
     if obj is None:
         raise HTTPException(status_code=404, detail='商品不存在')
     return {'code': 0, 'message': '删除成功',
-            'data': ItemOut.model_validate(obj).model_dump()}
+            'data': ItemResponse.model_validate(obj).model_dump()}
 
 
 if __name__ == '__main__':
