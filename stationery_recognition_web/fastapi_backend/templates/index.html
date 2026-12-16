@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+{% block title %}识别 · 文具图像识别{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="cube-wrap">
+    <div class="cube">
+      <div class="face front">🖊️</div>
+      <div class="face back">📒</div>
+      <div class="face right">📏</div>
+      <div class="face left">🧼</div>
+      <div class="face top">🖇️</div>
+      <div class="face bottom">☕</div>
+    </div>
+  </div>
+
+  <h1>文具图像识别</h1>
+  <p>上传一张图片或打开摄像头，系统会自动判断它属于哪类文具，并给出置信度与概率分布。</p>
+  <p class="type-line"><span id="typewriter" data-texts="上传图片，立刻识别文具|6 类文具一键识别|8 个模型同台对比"></span><span class="type-cursor"></span></p>
+
+  <div class="cat-grid">
+    <div class="cat"><span class="emoji">🖇️</span><b>订书机</b></div>
+    <div class="cat"><span class="emoji">🖊️</span><b>笔</b></div>
+    <div class="cat"><span class="emoji">📒</span><b>本子</b></div>
+    <div class="cat"><span class="emoji">📏</span><b>尺子</b></div>
+    <div class="cat"><span class="emoji">🧼</span><b>橡皮</b></div>
+    <div class="cat"><span class="emoji">☕</span><b>杯子</b></div>
+  </div>
+
+  <div class="chips" style="margin-top:16px">
+    {% for key, info in model_info.items() %}
+      {% if info %}
+        <span class="chip">{{ info.label }} {{ '%.2f' % (info.accuracy * 100) if info.accuracy else '?' }}%</span>
+      {% endif %}
+    {% endfor %}
+    <span class="chip">CPU 推理</span>
+  </div>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h3>第一步：提供图片</h3>
+
+    <div id="dropZone" class="drop-zone">
+      <p>拖拽图片到这里，或</p>
+      <button class="btn" type="button" id="btnChoose">选择本地图片</button>
+      <input type="file" id="fileInput" accept="image/*" hidden>
+      <img id="previewImg" class="preview" alt="" style="display:none">
+    </div>
+
+    <div class="camera-box">
+      <video id="video" autoplay playsinline style="display:none"></video>
+      <canvas id="canvas" style="display:none"></canvas>
+      <div class="row">
+        <button class="btn" type="button" id="btnCamera">打开摄像头</button>
+        <button class="btn" type="button" id="btnCapture" disabled>拍照</button>
+      </div>
+      <p class="muted" id="cameraTip">摄像头打开后点“拍照”，画面会作为待识别图片。（摄像头仅在 HTTPS 或 localhost 下可用）</p>
+    </div>
+
+    <h3>第二步：选择模型并识别</h3>
+    <div class="row">
+      <select id="modeSelect" class="select">
+        {% for key, label in modes.items() %}
+          <option value="{{ key }}" {% if key == default_mode %}selected{% endif %}>{{ label }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn primary" type="button" id="btnPredict" disabled>开始识别</button>
+    </div>
+    <p class="muted" id="statusText">状态：未选择图片</p>
+  </section>
+
+  <section class="card">
+    <h3>识别结果</h3>
+    <div id="resultCard" class="result-card empty">
+      <div id="resultClass">无</div>
+      <div id="resultMeta" class="muted">尚未执行预测</div>
+    </div>
+    <div id="probList" class="prob-list"></div>
+
+    <h3 class="mt">最近记录</h3>
+    <div id="recentBox" class="recent-list">
+      {% for item in recent %}
+        <a class="recent-item" href="{{ url_for('history') }}">
+          <img src="{{ url_for('uploaded_file', filename=item.image) }}" alt="">
+          <span>{{ item.predicted }} · {{ '%.1f' % item.confidence }}%</span>
+          <small>{{ item.created_at }}</small>
+        </a>
+      {% else %}
+        <p class="muted">还没有识别记录</p>
+      {% endfor %}
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.STATIONERY = { predictUrl: "{{ url_for('api_predict') }}" };
+</script>
+{% endblock %}

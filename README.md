@@ -52,6 +52,7 @@ wj_recognition/
 ├── images/                       # 演示图片
 ├── stationery_recognition_web/   # Web 版
 │   ├── backend/                  # Flask 后端（app.py / db.py / predictor.py）
+│   ├── fastapi_backend/          # FastAPI 后端（app.py，功能与 Flask 版一致）
 │   └── frontend/                 # 模板 + 静态资源
 └── requirements.txt
 ```
@@ -63,6 +64,7 @@ python -m venv .venv
 .\.venv\Scripts\activate
 pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
 pip install numpy pillow opencv-python requests matplotlib tqdm flask
+pip install fastapi "uvicorn[standard]" python-multipart jinja2
 ```
 
 ## 运行流程

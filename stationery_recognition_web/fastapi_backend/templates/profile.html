@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% block title %}个人中心 · 文具图像识别{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h2>个人中心</h2>
+  <span class="chip">{{ '管理员' if user.role == 'admin' else '普通用户' }}</span>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <h3>账号信息</h3>
+    <table class="kv">
+      <tr><td>用户名</td><td>{{ user.username }}</td></tr>
+      <tr><td>角色</td><td>{{ '管理员' if user.role == 'admin' else '普通用户' }}</td></tr>
+      <tr><td>注册时间</td><td>{{ user.created_at }}</td></tr>
+      <tr><td>识别次数</td><td>{{ total }}</td></tr>
+    </table>
+
+    <h3 class="mt">修改密码</h3>
+    <form method="post" class="form-narrow">
+      <label>原密码<input type="password" name="old_password" required></label>
+      <label>新密码<input type="password" name="new_password" required minlength="4"></label>
+      <label>确认新密码<input type="password" name="confirm" required minlength="4"></label>
+      <button class="btn primary" type="submit">保存修改</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h3>我的识别分布</h3>
+    {% if stats %}
+      {% for item in stats %}
+        <div class="bar-row">
+          <span>{{ item.predicted }}</span>
+          <div class="bar"><i style="width: {{ (item.c / total * 100) | round(1) }}%"></i></div>
+          <b>{{ item.c }}</b>
+        </div>
+      {% endfor %}
+    {% else %}
+      <p class="muted">暂无识别数据</p>
+    {% endif %}
+
+    <h3 class="mt">我的反馈</h3>
+    {% if feedbacks %}
+      <ul class="list">
+        {% for item in feedbacks %}
+          <li>
+            <span class="tag {{ 'ok' if item.status == '已处理' else '' }}">{{ item.status }}</span>
+            {{ item.content }}
+            <small class="muted">{{ item.created_at }}</small>
+          </li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">还没有提交过反馈</p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
