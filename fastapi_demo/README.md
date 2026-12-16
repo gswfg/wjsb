@@ -50,3 +50,16 @@ curl -X DELETE http://127.0.0.1:8000/delete/3
 ```
 
 > 数据存在内存 `fake_db` 中，重启服务后恢复为初始两条（笔、本子）。
+
+
+## 用 Postman 测试
+
+1. 先启动服务：`python -m uvicorn main:app --reload`（端口 8000）
+2. Postman 左上角 **Import** → 选择本目录的 `stationery_crud.postman_collection.json`
+3. 集合变量 `base_url` 默认是 `http://127.0.0.1:8000`，不需要改
+4. 按顺序点 Send：查询 → 新增 → 修改 → 删除
+   - 新增商品时，返回的 `data.id` 会自动存入变量 `product_id`
+   - 修改、删除请求里的 `{{product_id}}` 会自动替换
+5. 每个请求的 **Tests** 标签页有断言，绿色表示通过
+
+也可以在 Postman 的 Collection → ... → **Run collection** 一键跑完整个集合。

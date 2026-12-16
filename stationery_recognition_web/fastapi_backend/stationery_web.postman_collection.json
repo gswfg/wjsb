@@ -1,0 +1,278 @@
+{
+  "info": {
+    "name": "文具识别 Web（FastAPI 版）",
+    "description": "对应 stationery_recognition_web/fastapi_backend，地址 http://127.0.0.1:5001",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "web_base",
+      "value": "http://127.0.0.1:5001"
+    }
+  ],
+  "item": [
+    {
+      "name": "登录（管理员）",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "admin"
+            },
+            {
+              "key": "password",
+              "value": "admin123"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{web_base}}/login",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "login"
+          ]
+        },
+        "description": "成功后 Postman 会自动保存 session cookie，后续请求直接带上"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('登录成功（200 或 303）', () => pm.expect([200, 303]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "管理后台",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/admin",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "admin"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
+              "pm.test('页面含数据看板', () => pm.expect(pm.response.text()).to.include('数据看板'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "模型列表页",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/admin/models",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "admin",
+            "models"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
+              "pm.test('页面含 ResNet50', () => pm.expect(pm.response.text()).to.include('ResNet50'));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "图片识别（集成模式）",
+      "request": {
+        "method": "POST",
+        "header": [],
+        "body": {
+          "mode": "formdata",
+          "formdata": [
+            {
+              "key": "mode",
+              "value": "ensemble",
+              "type": "text"
+            },
+            {
+              "key": "image",
+              "type": "file",
+              "src": "images/尺子.jpg"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{web_base}}/api/predict",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "api",
+            "predict"
+          ]
+        },
+        "description": "需要先登录；图片可在 Postman 里重新选择项目 images/ 下的原始图片"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));",
+              "const json = pm.response.json();",
+              "pm.test('识别成功', () => pm.expect(json.ok).to.eql(true));",
+              "pm.test('有类别和置信度', () => { pm.expect(json).to.have.property('class'); pm.expect(json).to.have.property('confidence'); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "识别历史",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": {
+          "raw": "{{web_base}}/history",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "history"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('状态码 200', () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "意见反馈提交",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "content",
+              "value": "Postman 接口测试反馈"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{web_base}}/feedback",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "feedback"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('提交成功（200 或 303）', () => pm.expect([200, 303]).to.include(pm.response.code));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "登录被禁用/错误密码（预期 200 登录页）",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            {
+              "key": "username",
+              "value": "admin"
+            },
+            {
+              "key": "password",
+              "value": "wrong-password"
+            }
+          ]
+        },
+        "url": {
+          "raw": "{{web_base}}/login",
+          "host": [
+            "{{web_base}}"
+          ],
+          "path": [
+            "login"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('不会登录成功', () => pm.expect(pm.response.text()).to.include('用户名或密码错误'));"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
