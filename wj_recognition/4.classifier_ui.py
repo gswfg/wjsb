@@ -23,6 +23,7 @@ MODEL_CHOICES = [
     ('AlexNet 学生（224）', 'models/distilled_alexnet_model.pth'),
     ('ResNet50 微调（224）', 'models/resnet50_stationery_model.pth'),
     ('ResNet50 从零（224）', 'models/resnet50_scratch_stationery_model.pth'),
+    ('ResNet101 微调（224）', 'models/resnet101_stationery_model.pth'),
 ]
 
 DEVICE = torch.device('cuda' if torch.cuda.is_available() else 'cpu')
@@ -105,6 +106,18 @@ class StationeryResNet50(nn.Module):
         return self.backbone(x)
 
 
+class StationeryResNet101(nn.Module):
+    """ResNet101（微调，与 3.train_resnet101.py 一致）"""
+
+    def __init__(self, num_classes=6):
+        super(StationeryResNet101, self).__init__()
+        self.backbone = models.resnet101(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
 class StationeryAlexNet(nn.Module):
     """AlexNet（与 3.train_alexnet.py 一致）"""
 
@@ -125,6 +138,8 @@ def build_model(arch, num_classes):
         return StationeryAlexNet(num_classes)
     if arch in ('resnet50', 'resnet50_scratch'):
         return StationeryResNet50(num_classes)
+    if arch == 'resnet101':
+        return StationeryResNet101(num_classes)
     return StationeryCNN(num_classes)
 
 

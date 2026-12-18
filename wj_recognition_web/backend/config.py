@@ -37,6 +37,7 @@ MODE_LABELS = {
     'alexnet_student': 'AlexNet（学生）',
     'resnet50': 'ResNet50（微调）',
     'resnet50_scratch': 'ResNet50（从零）',
+    'resnet101': 'ResNet101（微调）',
     'ensemble': '八模型集成',
 }
 
@@ -49,6 +50,7 @@ MODEL_FILENAME_MAP = {
     'alexnet_student': 'distilled_alexnet_model.pth',
     'resnet50': 'resnet50_stationery_model.pth',
     'resnet50_scratch': 'resnet50_scratch_stationery_model.pth',
+    'resnet101': 'resnet101_stationery_model.pth',
 }
 
 FRONTEND_DIST = os.path.join(WEB_ROOT, 'frontend', 'dist')

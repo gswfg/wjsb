@@ -33,6 +33,7 @@ MODEL_FILES = {
     'alexnet_student': ('AlexNet（学生）', 'distilled_alexnet_model.pth'),
     'resnet50': ('ResNet50（微调）', 'resnet50_stationery_model.pth'),
     'resnet50_scratch': ('ResNet50（从零）', 'resnet50_scratch_stationery_model.pth'),
+    'resnet101': ('ResNet101（微调）', 'resnet101_stationery_model.pth'),
 }
 
 
@@ -95,6 +96,18 @@ class StationeryResNet50(nn.Module):
         return self.backbone(x)
 
 
+class StationeryResNet101(nn.Module):
+    """ResNet101（微调，与 3.train_resnet101.py 一致）"""
+
+    def __init__(self, num_classes=6):
+        super(StationeryResNet101, self).__init__()
+        self.backbone = models.resnet101(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
 class StationeryAlexNet(nn.Module):
     """AlexNet（与 3.train_alexnet.py 一致）"""
 
@@ -115,6 +128,8 @@ def build_model(arch, num_classes):
         return StationeryAlexNet(num_classes)
     if arch in ('resnet50', 'resnet50_scratch'):
         return StationeryResNet50(num_classes)
+    if arch == 'resnet101':
+        return StationeryResNet101(num_classes)
     return StationeryCNN(num_classes)
 
 
@@ -205,6 +220,8 @@ class Predictor:
                 weight_sum = sum(available.values()) or 1.0
                 logits = None
                 for key, entry in entries.items():
+                    if available[key] == 0:
+                        continue
                     tensor = transform_for(entry['arch'])(rgb).unsqueeze(0).to(DEVICE)
                     out = entry['model'](tensor) * (available[key] / weight_sum)
                     logits = out if logits is None else logits + out

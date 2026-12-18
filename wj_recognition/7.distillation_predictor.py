@@ -29,6 +29,7 @@ MODEL_FILES = {
     'alexnet_student': ('AlexNet（学生）', 'models/distilled_alexnet_model.pth'),
     'resnet50': ('ResNet50（微调）', 'models/resnet50_stationery_model.pth'),
     'resnet50_scratch': ('ResNet50（从零）', 'models/resnet50_scratch_stationery_model.pth'),
+    'resnet101': ('ResNet101（微调）', 'models/resnet101_stationery_model.pth'),
 }
 
 MODE_LABELS = {
@@ -40,6 +41,7 @@ MODE_LABELS = {
     'alexnet_student': 'AlexNet（学生）',
     'resnet50': 'ResNet50（微调）',
     'resnet50_scratch': 'ResNet50（从零）',
+    'resnet101': 'ResNet101（微调）',
     'ensemble': '八模型集成',
 }
 
@@ -120,6 +122,18 @@ class StationeryResNet50(nn.Module):
         return self.backbone(x)
 
 
+class StationeryResNet101(nn.Module):
+    """ResNet101（微调，与 3.train_resnet101.py 一致）"""
+
+    def __init__(self, num_classes=6):
+        super(StationeryResNet101, self).__init__()
+        self.backbone = models.resnet101(weights=None)
+        self.backbone.fc = nn.Linear(self.backbone.fc.in_features, num_classes)
+
+    def forward(self, x):
+        return self.backbone(x)
+
+
 class StationeryAlexNet(nn.Module):
     """AlexNet（与 3.train_alexnet.py 一致）"""
 
@@ -140,6 +154,8 @@ def build_model(arch, num_classes):
         return StationeryAlexNet(num_classes)
     if arch in ('resnet50', 'resnet50_scratch'):
         return StationeryResNet50(num_classes)
+    if arch == 'resnet101':
+        return StationeryResNet101(num_classes)
     return StationeryCNN(num_classes)
 
 
@@ -236,6 +252,8 @@ def predict_by_mode(frame, mode, models_dict, class_names, device=DEVICE):
             weight_sum = sum(available.values()) or 1.0
             total = None
             for key, entry in models_dict.items():
+                if available[key] == 0:
+                    continue
                 out = model_logits(entry, image, device) * (available[key] / weight_sum)
                 total = out if total is None else total + out
             logits = total
@@ -294,6 +312,8 @@ def evaluate_all(models_dict, class_names, data_dir='./stationery_images_split')
                 available = {k: weights.get(k, 0) for k in models_dict}
                 weight_sum = sum(available.values()) or 1.0
                 for key, entry in models_dict.items():
+                    if available[key] == 0:
+                        continue
                     out = entry['model'](tensors[entry['arch']].to(DEVICE))
                     weighted = out * (available[key] / weight_sum)
                     logits = weighted if logits is None else logits + weighted
