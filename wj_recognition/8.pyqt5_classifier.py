@@ -328,7 +328,7 @@ class MainWindow(QMainWindow):
         self.predict_button.clicked.connect(self.predict_current)
         layout.addWidget(self.predict_button)
 
-        hint = QLabel('四层 CNN 55.08% · AlexNet 79.05% · ResNet18 89.63% · ResNet50 90.50%（同一测试集）')
+        hint = QLabel('四层 CNN 55.08% · AlexNet 79.05% · ResNet18 89.63% · ResNet50 90.50% · ResNet101 90.50%（同一测试集）')
         hint.setAlignment(Qt.AlignCenter)
         hint.setStyleSheet('color:#888888;')
         layout.addWidget(hint)

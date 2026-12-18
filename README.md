@@ -1,6 +1,6 @@
 # 文具图像分类系统
 
-以“文具识别”为任务的图像分类项目：数据采集、清洗划分、CNN / ResNet18 / AlexNet / ResNet50 训练、
+以“文具识别”为任务的图像分类项目：数据采集、清洗划分、CNN / ResNet18 / AlexNet / ResNet50 / ResNet101 训练、
 知识蒸馏、桌面界面（Tkinter / PyQt5）、Web 端（FastAPI + MySQL + Vue 3），以及课堂练习“商品管理 CRUD”。
 
 ## 目录结构
@@ -12,11 +12,11 @@
 ├── wj_recognition/                    # 识别（桌面）项目
 │   ├── 1.data_download.py             # 图片采集
 │   ├── 2.split_data.py                # 清洗 + 8:2 划分
-│   ├── 3.train_*.py                   # CNN / ResNet18 / AlexNet / ResNet50 训练
+│   ├── 3.train_*.py                   # CNN / ResNet18 / AlexNet / ResNet50 / ResNet101 训练
 │   ├── 4.classifier_ui.py             # Tkinter 本地图片识别
 │   ├── 5.classifier_camera_ui.py      # Tkinter 摄像头识别
 │   ├── 6.distillation_*.py            # 知识蒸馏
-│   ├── 7.distillation_predictor.py    # 八模型 + 集成预测（Tkinter）
+│   ├── 7.distillation_predictor.py    # 多模型 + 集成预测（Tkinter）
 │   ├── 8.pyqt5_classifier.py          # PyQt5 多模型对比界面
 │   ├── single_data_download.py        # 单类别爬虫
 │   ├── user_info.txt、拓展.txt
@@ -64,6 +64,7 @@ cd wj_recognition
 .\.venv\Scripts\python.exe 1.data_download.py      # 采集（已有数据可跳过）
 .\.venv\Scripts\python.exe 2.split_data.py          # 清洗并划分
 .\.venv\Scripts\python.exe 3.train_cnn.py
+.\.venv\Scripts\python.exe 3.train_resnet101.py     # ResNet101 预训练微调（可选）
 .\.venv\Scripts\python.exe 4.classifier_ui.py
 .\.venv\Scripts\python.exe 5.classifier_camera_ui.py
 .\.venv\Scripts\python.exe 7.distillation_predictor.py
@@ -78,15 +79,13 @@ cd wj_recognition_web\backend
 ..\..\wj_recognition\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 5001
 # 浏览器打开 http://127.0.0.1:5001；接口文档 http://127.0.0.1:5001/docs
 
-也可以直接运行入口脚本（不用记 uvicorn 命令）：
-
-```powershell
-cd wj_recognition_web\backend
+# 也可以直接运行入口脚本（不用记 uvicorn 命令）
 ..\..\wj_recognition\.venv\Scripts\python.exe app.py
 ```
 
 默认端口 5001；要换端口可先 `$env:WEB_PORT="5002"`，让手机访问可 `$env:WEB_HOST="0.0.0.0"`。
 
+```powershell
 # 前端开发（可选，5174，/api 代理到 5001）
 cd wj_recognition_web\frontend
 npm install
@@ -110,13 +109,13 @@ npm run dev                                                          # 5173
 
 ## Web 功能
 
-**用户端**：注册 / 登录 / 退出；上传、拖拽选图、摄像头拍照；九种模式（四层 CNN 教师/学生、ResNet18 教师/学生、
-AlexNet 教师/学生、ResNet50 微调/从零、八模型集成）；结果类别与置信度、概率分布；识别历史（分页 / 删除 / 统计）；
+**用户端**：注册 / 登录 / 退出；上传、拖拽选图、摄像头拍照；十种模式（四层 CNN 教师/学生、ResNet18 教师/学生、
+AlexNet 教师/学生、ResNet50 微调/从零、ResNet101 微调、八模型集成）；结果类别与置信度、概率分布；识别历史（分页 / 删除 / 统计）；
 个人中心（改密码 / 统计）；意见反馈。
 
 **管理员端**：数据看板（用户数 / 识别数 / 今日识别 / 待处理反馈 / 类别分布 / 最近记录）；
 用户管理（搜索 / 启用停用 / 重置密码 / 删除）；识别记录（筛选 / 分页 / 导出 CSV / 删除）；
-模型管理（查看八套模型、设置默认模式、上传替换、删除模型文件）；反馈管理（标记处理 / 删除）；操作日志。
+模型管理（查看九套模型、设置默认模式、上传替换、删除模型文件）；反馈管理（标记处理 / 删除）；操作日志。
 
 ## 账号
 
@@ -131,3 +130,4 @@ AlexNet 教师/学生、ResNet50 微调/从零、八模型集成）；结果类�
 
 原始图片与划分后的数据体积较大，未纳入 Git。
 运行 `wj_recognition\1.data_download.py` 与 `2.split_data.py` 可重新生成。
+ResNet101 微调权重（约 163 MB）也未纳入 Git，运行 `wj_recognition\3.train_resnet101.py` 生成。
