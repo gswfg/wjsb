@@ -186,7 +186,7 @@ def delete_model(role: str, admin=Depends(require_admin), db: Session = Depends(
     message = f'模型文件「{label}」已删除'
     if get_default_mode() == role:
         set_default_mode('ensemble')
-        message += '，默认模式已切回八模型集成'
+        message += '，默认模式已切回加权集成'
     _log(db, admin, '模型管理', f'删除模型文件 {filename}')
     db.commit()
     return {'ok': True, 'message': message}

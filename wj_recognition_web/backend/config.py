@@ -38,7 +38,7 @@ MODE_LABELS = {
     'resnet50': 'ResNet50（微调）',
     'resnet50_scratch': 'ResNet50（从零）',
     'resnet101': 'ResNet101（微调）',
-    'ensemble': '八模型集成',
+    'ensemble': '加权集成',
 }
 
 MODEL_FILENAME_MAP = {

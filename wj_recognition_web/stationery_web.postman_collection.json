@@ -111,7 +111,7 @@
       ]
     },
     {
-      "name": "图片识别（八模型集成）",
+      "name": "图片识别（加权集成）",
       "request": {
         "method": "POST",
         "header": [],
