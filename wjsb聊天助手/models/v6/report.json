@@ -1,0 +1,38 @@
+{
+  "note": "老师要求：ResNet18 + 至少两个模型对比；补充 ResNet50 从零训练与预训练微调",
+  "dataset": {
+    "train": "见 2.split_data.py",
+    "classes": [
+      "尺子",
+      "本子",
+      "杯子",
+      "橡皮",
+      "笔",
+      "订书机"
+    ],
+    "img_size": 128
+  },
+  "models": {
+    "resnet18": {
+      "label": "ResNet18(预训练微调)",
+      "best_accuracy": 0.8776978417266187,
+      "best_epoch": 5,
+      "seconds": 79.10081553459167,
+      "final_test_acc": 0.8129496402877698
+    },
+    "alexnet": {
+      "label": "AlexNet(预训练微调)",
+      "best_accuracy": 0.7050359712230215,
+      "best_epoch": 2,
+      "seconds": 39.63901424407959,
+      "final_test_acc": 0.6690647482014388
+    },
+    "resnet50_finetune": {
+      "label": "ResNet50(预训练微调)",
+      "best_accuracy": 0.8776978417266187,
+      "best_epoch": 10,
+      "seconds": 332.8167963027954,
+      "final_test_acc": 0.8489208633093526
+    }
+  }
+}
