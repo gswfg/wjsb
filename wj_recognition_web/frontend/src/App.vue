@@ -24,7 +24,10 @@ async function logout() {
   </div>
   <div v-else class="layout">
     <header class="nav">
-      <div class="brand">📎 文具图像识别</div>
+      <span class="brand">
+        <svg viewBox="0 0 28 24" aria-hidden="true"><path fill="#2F7A4E" d="M3 20C3 11 9 3.5 25 2c-1 10-6.5 18-16.5 19.6C6.3 22 3 21.9 3 20z"/><path fill="none" stroke="#F5F8EF" stroke-width="1.6" stroke-linecap="round" d="M6.5 18.5C11 14 15.5 9.5 21 5.5"/></svg>
+        <b>文具图像识别</b>
+      </span>
       <nav>
         <router-link to="/">识别</router-link>
         <router-link to="/chat">聊天助手</router-link>
