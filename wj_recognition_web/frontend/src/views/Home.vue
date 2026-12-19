@@ -15,6 +15,7 @@ const recent = ref([])
 const fileInput = ref(null)
 const videoRef = ref(null)
 const videoOn = ref(false)
+const cameraStarting = ref(false)
 let stream = null
 
 async function loadModels() {
@@ -39,6 +40,15 @@ async function loadRecent() {
   }
 }
 
+function clearPreview() {
+  if (previewUrl.value && previewUrl.value.startsWith('blob:')) {
+    URL.revokeObjectURL(previewUrl.value)
+  }
+  file.value = null
+  imageData.value = ''
+  previewUrl.value = ''
+}
+
 function pickInput() {
   fileInput.value?.click()
 }
@@ -50,14 +60,22 @@ function onFileChange(event) {
 }
 
 function applyFile(f) {
-  file.value = f
-  imageData.value = ''
+  stopCamera()
+  clearPreview()
   result.value = null
+  message.value = ''
+  file.value = f
   previewUrl.value = URL.createObjectURL(f)
 }
 
 async function startCamera() {
+  if (cameraStarting.value || videoOn.value) return
   message.value = ''
+  // 打开摄像头前清掉上一次的图片和结果，避免旧图与实时画面叠在一起
+  stopCamera()
+  clearPreview()
+  result.value = null
+  cameraStarting.value = true
   try {
     stream = await navigator.mediaDevices.getUserMedia({ video: true })
     videoOn.value = true
@@ -67,6 +85,8 @@ async function startCamera() {
   } catch (e) {
     message.value = '无法打开摄像头：' + (e.message || e)
     stopCamera()
+  } finally {
+    cameraStarting.value = false
   }
 }
 
@@ -82,18 +102,20 @@ function stopCamera() {
 function capture() {
   const video = videoRef.value
   if (!video || !video.videoWidth) {
-    message.value = '摄像头还没有画面'
+    message.value = '摄像头还没有画面，请稍候再试'
     return
   }
   const canvas = document.createElement('canvas')
   canvas.width = video.videoWidth
   canvas.height = video.videoHeight
   canvas.getContext('2d').drawImage(video, 0, 0)
-  imageData.value = canvas.toDataURL('image/jpeg', 0.92)
-  previewUrl.value = imageData.value
-  file.value = null
-  result.value = null
+  const dataUrl = canvas.toDataURL('image/jpeg', 0.92)
   stopCamera()
+  clearPreview()
+  imageData.value = dataUrl
+  previewUrl.value = dataUrl
+  result.value = null
+  message.value = ''
 }
 
 async function predict() {
@@ -124,7 +146,10 @@ onMounted(() => {
   loadRecent()
 })
 
-onBeforeUnmount(stopCamera)
+onBeforeUnmount(() => {
+  stopCamera()
+  clearPreview()
+})
 </script>
 
 <template>
@@ -136,18 +161,26 @@ onBeforeUnmount(stopCamera)
 
     <div class="grid-2">
       <div class="card">
-        <h2>上传图片</h2>
+        <h2>上传图片 / 拍照</h2>
         <input ref="fileInput" class="hidden" type="file" accept="image/*" @change="onFileChange" />
-        <div class="upload-box" @click="pickInput">
-          <img v-if="previewUrl" :src="previewUrl" class="preview" alt="预览" />
-          <p v-else class="muted">点击选择图片</p>
+        <div class="stage">
+          <video v-show="videoOn" ref="videoRef" class="stage-media" autoplay playsinline muted></video>
+          <img v-if="!videoOn && previewUrl" :src="previewUrl" class="stage-media" alt="预览" />
+          <button v-if="!videoOn && !previewUrl" type="button" class="stage-empty" :disabled="cameraStarting" @click="pickInput">
+            <span class="stage-empty-icon">{{ cameraStarting ? '…' : '＋' }}</span>
+            <span>{{ cameraStarting ? '正在打开摄像头...' : '点击选择图片，或打开摄像头拍照' }}</span>
+          </button>
+          <span v-if="videoOn" class="stage-badge">实时预览</span>
         </div>
-        <video v-show="videoOn" ref="videoRef" class="preview" autoplay playsinline muted></video>
         <div class="btn-row" style="margin-top: 12px">
           <button class="btn" @click="pickInput">选择图片</button>
-          <button v-if="!videoOn" class="btn" @click="startCamera">打开摄像头</button>
-          <button v-if="videoOn" class="btn" @click="capture">拍照</button>
-          <button v-if="videoOn" class="btn" @click="stopCamera">关闭摄像头</button>
+          <button v-if="!videoOn" class="btn" :disabled="cameraStarting" @click="startCamera">
+            {{ cameraStarting ? '正在打开...' : '打开摄像头' }}
+          </button>
+          <template v-else>
+            <button class="btn primary" @click="capture">拍照</button>
+            <button class="btn" @click="stopCamera">关闭摄像头</button>
+          </template>
         </div>
         <label class="inline-label" style="margin-top: 12px">
           预测模式
@@ -155,9 +188,10 @@ onBeforeUnmount(stopCamera)
             <option v-for="(label, key) in modes" :key="key" :value="key">{{ label }}</option>
           </select>
         </label>
-        <button class="btn primary block" :disabled="predicting" @click="predict">
+        <button class="btn primary block" :disabled="predicting || videoOn" @click="predict">
           {{ predicting ? '识别中...' : '开始识别' }}
         </button>
+        <p v-if="videoOn" class="muted small" style="margin: 8px 0 0">先点击「拍照」，再开始识别</p>
         <p v-if="message" class="error">{{ message }}</p>
       </div>
 

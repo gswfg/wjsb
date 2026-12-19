@@ -91,19 +91,58 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: #6366f1
 .inline-label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: #475569; }
 .toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
 
-.upload-box {
-  border: 2px dashed #c7d2fe;
+.stage {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
   border-radius: 12px;
-  min-height: 200px;
+  overflow: hidden;
+  background: #0f172a;
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: pointer;
-  overflow: hidden;
-  background: #f8faff;
 }
-.preview { width: 100%; max-height: 300px; object-fit: contain; border-radius: 10px; display: block; background: #0f172a; }
-.upload-box .preview { border-radius: 0; }
+.stage-media { width: 100%; height: 100%; object-fit: contain; display: block; background: #0f172a; }
+.stage-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 2px dashed #c7d2fe;
+  border-radius: 12px;
+  background: #f8faff;
+  color: #64748b;
+  font-size: 14px;
+  font-family: inherit;
+  cursor: pointer;
+}
+.stage-empty:not(:disabled):hover { border-color: #a5b4fc; background: #eef2ff; }
+.stage-empty:disabled { cursor: default; }
+.stage-empty-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #eef2ff;
+  color: #4f46e5;
+  font-size: 22px;
+  line-height: 40px;
+  text-align: center;
+}
+.stage-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.65);
+  color: #fff;
+  font-size: 12px;
+  line-height: 1.5;
+  pointer-events: none;
+}
 
 .result-class { font-size: 24px; font-weight: 700; margin: 0 0 4px; color: #4f46e5; }
 .confidence { font-size: 16px; color: #059669; margin-left: 6px; }
