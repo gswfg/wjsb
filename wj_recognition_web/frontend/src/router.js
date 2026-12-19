@@ -4,6 +4,7 @@ import { store } from './store'
 import Login from './views/Login.vue'
 import Register from './views/Register.vue'
 import Home from './views/Home.vue'
+import ChatAssistant from './views/ChatAssistant.vue'
 import History from './views/History.vue'
 import Profile from './views/Profile.vue'
 import Feedback from './views/Feedback.vue'
@@ -13,6 +14,7 @@ const routes = [
   { path: '/login', component: Login, meta: { public: true } },
   { path: '/register', component: Register, meta: { public: true } },
   { path: '/', component: Home },
+  { path: '/chat', component: ChatAssistant },
   { path: '/history', component: History },
   { path: '/profile', component: Profile },
   { path: '/feedback', component: Feedback },

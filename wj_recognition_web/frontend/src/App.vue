@@ -27,6 +27,7 @@ async function logout() {
       <div class="brand">📎 文具图像识别</div>
       <nav>
         <router-link to="/">识别</router-link>
+        <router-link to="/chat">聊天助手</router-link>
         <router-link to="/history">历史</router-link>
         <router-link to="/feedback">反馈</router-link>
         <router-link to="/profile">个人中心</router-link>

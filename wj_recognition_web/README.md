@@ -9,7 +9,7 @@ wj_recognition_web/
 ├── backend/                 # FastAPI 模块化后端
 │   ├── main.py / config.py / database.py / models.py / schemas.py
 │   ├── security.py / deps.py / seed.py
-│   ├── routers/             # auth / predict / records / profile / feedback / admin
+│   ├── routers/             # auth / predict / chat / records / profile / feedback / admin
 │   ├── services/            # predictor_service / predictor / helpers
 │   ├── media/               # 上传图片（运行时生成）
 │   ├── data/                # 默认模式等运行数据
@@ -49,6 +49,14 @@ npm run dev       # http://127.0.0.1:5174，/api、/uploads 代理到 5001
 npm run build     # 生成 dist，后端自动托管
 ```
 
+## 用户端功能（5 个模块）
+
+1. **图像识别**（`/`）：上传 / 摄像头拍照，10 种预测模式
+2. **聊天助手**（`/chat`）：上传图片识别，或输入文字提问（`POST /api/chat`）
+3. **识别历史**（`/history`）：分页、删除、统计
+4. **意见反馈**（`/feedback`）：提交与查看
+5. **个人中心**（`/profile`）：统计、修改密码
+
 ## 数据库
 
 MySQL：`127.0.0.1:3306`，用户 `root`，密码 `123456`，库 `fastapi_db`（`config.py` / `.env` 可改，见 `.env.example`）。
@@ -68,5 +76,5 @@ MySQL：`127.0.0.1:3306`，用户 `root`，密码 `123456`，库 `fastapi_db`（
 1. 启动服务（5001）
 2. Postman → Import → 选本目录的 `stationery_web.postman_collection.json`
 3. 先点「登录（管理员）」，Postman 自动保存 session cookie
-4. 再测试模型、识别、记录、个人中心、反馈、管理后台接口
+4. 再测试模型、识别、聊天助手（`/api/chat`）、记录、个人中心、反馈、管理后台接口
 5. 「图片识别」需在 Body 的 image 字段重新选一张本地图片（项目 `wj_recognition/images/` 下）

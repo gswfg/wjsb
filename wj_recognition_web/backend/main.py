@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.middleware.sessions import SessionMiddleware
 
 from config import FRONTEND_DIST, SESSION_SECRET, UPLOAD_DIR
-from routers import admin, auth, feedback, predict, profile, records
+from routers import admin, auth, chat, feedback, predict, profile, records
 from seed import seed
 
 
@@ -23,6 +23,7 @@ app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, same_site='lax'
 app.include_router(auth.router)
 app.include_router(predict.router)
 app.include_router(records.router)
+app.include_router(chat.router)
 app.include_router(profile.router)
 app.include_router(feedback.router)
 app.include_router(admin.router)
