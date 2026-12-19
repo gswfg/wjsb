@@ -1,11 +1,15 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, store } from './store'
 
 const route = useRoute()
 const router = useRouter()
 const isPublic = computed(() => route.meta.public)
+
+// 导航栏上的购物车数量：登录后加载一次，切换账号时重新加载
+onMounted(() => { if (store.user) store.loadCartCount() })
+watch(() => store.user && store.user.id, (id) => { if (id) store.loadCartCount() })
 
 async function logout() {
   try {
@@ -14,6 +18,7 @@ async function logout() {
     // 忽略退出时的网络错误
   }
   store.clearUser()
+  store.cartCount = 0
   router.push('/login')
 }
 </script>
@@ -33,6 +38,7 @@ async function logout() {
         <router-link to="/chat">聊天助手</router-link>
         <router-link to="/history">历史</router-link>
         <router-link to="/feedback">反馈</router-link>
+        <router-link to="/shop">商城<span v-if="store.cartCount" class="nav-badge">{{ store.cartCount }}</span></router-link>
         <router-link to="/profile">个人中心</router-link>
         <router-link v-if="store.user && store.user.role === 'admin'" to="/admin">管理后台</router-link>
       </nav>

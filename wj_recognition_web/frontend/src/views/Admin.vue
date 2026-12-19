@@ -8,6 +8,7 @@ const tabs = [
   { key: 'records', label: '识别记录' },
   { key: 'models', label: '模型管理' },
   { key: 'feedback', label: '反馈管理' },
+  { key: 'products', label: '商品管理' },
   { key: 'logs', label: '操作日志' }
 ]
 
@@ -26,6 +27,33 @@ const logs = ref([])
 const uploadRole = ref('cnn')
 const uploadFile = ref(null)
 const defaultMode = ref('')
+const products = ref([])
+
+async function loadProducts() {
+  products.value = (await api.get('/api/admin/products')).data
+}
+
+async function saveProduct(p) {
+  try {
+    const res = await api.put(`/api/admin/products/${p.id}`, {
+      name: p.name, price: Number(p.price), stock: Number(p.stock), is_on: p.is_on
+    })
+    setMsg(res.data)
+    await loadProducts()
+  } catch (e) {
+    setErr(e)
+  }
+}
+
+async function toggleProduct(p) {
+  try {
+    const res = await api.put(`/api/admin/products/${p.id}`, { is_on: p.is_on ? 0 : 1 })
+    setMsg(res.data)
+    await loadProducts()
+  } catch (e) {
+    setErr(e)
+  }
+}
 
 function setMsg(data) {
   error.value = ''
@@ -53,6 +81,8 @@ async function load() {
       defaultMode.value = models.value.default_mode
     } else if (tab.value === 'feedback') {
       feedbackList.value = (await api.get('/api/admin/feedback')).data
+    } else if (tab.value === 'products') {
+      await loadProducts()
     } else if (tab.value === 'logs') {
       logs.value = (await api.get('/api/admin/logs')).data
     }
@@ -195,6 +225,8 @@ onMounted(load)
         <div class="stat-box"><span>识别记录</span><b>{{ dashboard.records_count }}</b></div>
         <div class="stat-box"><span>今日识别</span><b>{{ dashboard.today_count }}</b></div>
         <div class="stat-box"><span>待处理反馈</span><b>{{ dashboard.feedback_count }}</b></div>
+        <div class="stat-box"><span>商城订单</span><b>{{ dashboard.orders_count }}</b></div>
+        <div class="stat-box"><span>商城销售额</span><b>¥{{ dashboard.shop_income }}</b></div>
       </div>
       <h3>类别分布</h3>
       <div class="stats-row">
@@ -322,6 +354,29 @@ onMounted(load)
             <td class="btn-row">
               <button class="btn small" :disabled="item.status === '已处理'" @click="doneFeedback(item.id)">标记已处理</button>
               <button class="btn small danger" @click="deleteFeedback(item.id)">删除</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 商品管理 -->
+    <div v-if="tab === 'products'" class="card">
+      <h2>商品管理 <span class="muted small">共 {{ products.length }} 件，下架后商城不再展示</span></h2>
+      <table>
+        <thead><tr><th>图片</th><th>名称</th><th>类别</th><th>价格(¥)</th><th>库存</th><th>已售</th><th>状态</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr v-for="p in products" :key="p.id">
+            <td><img class="thumb" :src="p.image" alt="" /></td>
+            <td><input v-model="p.name" class="cell-input wide" /></td>
+            <td>{{ p.category }}</td>
+            <td><input v-model="p.price" type="number" min="0" step="0.1" class="cell-input" /></td>
+            <td><input v-model="p.stock" type="number" min="0" step="1" class="cell-input" /></td>
+            <td>{{ p.sales }}</td>
+            <td>{{ p.is_on ? '在售' : '已下架' }}</td>
+            <td class="btn-row">
+              <button class="btn small primary" @click="saveProduct(p)">保存</button>
+              <button class="btn small" @click="toggleProduct(p)">{{ p.is_on ? '下架' : '上架' }}</button>
             </td>
           </tr>
         </tbody>

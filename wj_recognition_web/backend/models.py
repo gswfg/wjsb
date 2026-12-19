@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Float, Integer, String, Text
+from sqlalchemy import Column, Float, Integer, String, Text, UniqueConstraint
 
 from database import Base
 
@@ -52,3 +52,60 @@ class Log(Base):
     action = Column(String(64), nullable=False)
     detail = Column(Text)
     created_at = Column(String(32), nullable=False)
+
+
+class Product(Base):
+    """商城商品表：按文具类别归类，下架后商城不再展示"""
+
+    __tablename__ = 'products'
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    name = Column(String(128), nullable=False)
+    category = Column(String(32), nullable=False, index=True)
+    price = Column(Float, nullable=False)
+    stock = Column(Integer, nullable=False, default=0)
+    sales = Column(Integer, nullable=False, default=0)
+    image = Column(String(255), nullable=False, default='')
+    description = Column(Text)
+    is_on = Column(Integer, nullable=False, default=1)
+    created_at = Column(String(32), nullable=False)
+
+
+class CartItem(Base):
+    """购物车表：每个用户每种商品一行"""
+
+    __tablename__ = 'cart_items'
+    __table_args__ = (UniqueConstraint('user_id', 'product_id', name='uq_cart_user_product'),)
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    product_id = Column(Integer, nullable=False)
+    quantity = Column(Integer, nullable=False, default=1)
+    created_at = Column(String(32), nullable=False)
+
+
+class Order(Base):
+    """商城订单表：status 为 待付款 / 已支付 / 已取消"""
+
+    __tablename__ = 'orders'
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    total = Column(Float, nullable=False)
+    status = Column(String(16), nullable=False, default='待付款')
+    address = Column(Text)
+    created_at = Column(String(32), nullable=False)
+
+
+class OrderItem(Base):
+    """订单明细表：下单时的商品名、单价和数量快照"""
+
+    __tablename__ = 'order_items'
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    order_id = Column(Integer, nullable=False, index=True)
+    product_id = Column(Integer, nullable=False)
+    name = Column(String(128), nullable=False)
+    price = Column(Float, nullable=False)
+    quantity = Column(Integer, nullable=False)
+    image = Column(String(255), nullable=False, default='')

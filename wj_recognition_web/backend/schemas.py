@@ -34,3 +34,31 @@ class ModeIn(BaseModel):
     """设置默认预测模式"""
 
     mode: str
+
+
+class CartIn(BaseModel):
+    """加入购物车"""
+
+    product_id: int
+    quantity: int = 1
+
+
+class CartUpdate(BaseModel):
+    """修改购物车数量"""
+
+    quantity: int
+
+
+class OrderIn(BaseModel):
+    """提交订单（收货备注可选，仅用于演示）"""
+
+    address: str = ''
+
+
+class ProductUpdate(BaseModel):
+    """管理员修改商品"""
+
+    name: str | None = None
+    price: float | None = None
+    stock: int | None = None
+    is_on: int | None = None

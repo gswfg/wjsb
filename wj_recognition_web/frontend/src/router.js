@@ -8,6 +8,7 @@ import ChatAssistant from './views/ChatAssistant.vue'
 import History from './views/History.vue'
 import Profile from './views/Profile.vue'
 import Feedback from './views/Feedback.vue'
+import Shop from './views/Shop.vue'
 import Admin from './views/Admin.vue'
 
 const routes = [
@@ -18,6 +19,7 @@ const routes = [
   { path: '/history', component: History },
   { path: '/profile', component: Profile },
   { path: '/feedback', component: Feedback },
+  { path: '/shop', component: Shop },
   { path: '/admin', component: Admin, meta: { admin: true } },
   { path: '/:pathMatch(.*)*', redirect: '/' }
 ]

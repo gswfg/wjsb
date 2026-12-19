@@ -10,10 +10,11 @@ from sqlalchemy.orm import Session
 from config import MODE_LABELS, MODEL_DIR, MODEL_FILENAME_MAP, UPLOAD_DIR
 from database import get_db, now
 from deps import require_admin
-from models import Feedback, Log, Record, User
-from schemas import ModeIn
+from models import CartItem, Feedback, Log, Order, OrderItem, Product, Record, User
+from schemas import ModeIn, ProductUpdate
 from security import hash_password
 from services.helpers import paginate, record_to_dict, user_to_dict
+from routers.shop import product_to_dict
 from services.predictor_service import get_default_mode, get_predictor, set_default_mode
 
 router = APIRouter(prefix='/api/admin', tags=['管理员'])
@@ -30,6 +31,8 @@ def dashboard(admin=Depends(require_admin), db: Session = Depends(get_db)):
     today = now()[:10]
     today_count = db.query(Record).filter(Record.created_at.like(today + '%')).count()
     feedback_count = db.query(Feedback).filter(Feedback.status == '待处理').count()
+    orders_count = db.query(Order).count()
+    paid_rows = db.query(Order.total).filter(Order.status == '已支付').all()
 
     stat_rows = (db.query(Record.predicted, func.count(Record.id))
                  .group_by(Record.predicted).order_by(func.count(Record.id).desc()).all())
@@ -44,6 +47,8 @@ def dashboard(admin=Depends(require_admin), db: Session = Depends(get_db)):
         'records_count': records_count,
         'today_count': today_count,
         'feedback_count': feedback_count,
+        'orders_count': orders_count,
+        'shop_income': round(sum(t for (t,) in paid_rows), 2),
         'distribution': [{'predicted': name, 'c': count} for name, count in stat_rows],
         'recent': [record_to_dict(rec, username) for rec, username in recent_rows],
         'logs': [{'id': row.id, 'username': username, 'action': row.action,
@@ -81,6 +86,10 @@ def user_action(user_id: int, action: str, admin=Depends(require_admin),
     elif action == 'delete':
         db.query(Record).filter(Record.user_id == user_id).delete()
         db.query(Feedback).filter(Feedback.user_id == user_id).delete()
+        db.query(CartItem).filter(CartItem.user_id == user_id).delete()
+        db.query(OrderItem).filter(OrderItem.order_id.in_(
+            db.query(Order.id).filter(Order.user_id == user_id))).delete(synchronize_session=False)
+        db.query(Order).filter(Order.user_id == user_id).delete()
         db.delete(target)
         _log(db, admin, '用户管理', f'删除用户 {target.username}')
         message = '用户已删除'
@@ -241,3 +250,50 @@ def admin_logs(admin=Depends(require_admin), db: Session = Depends(get_db)):
     return [{'id': row.id, 'username': username, 'action': row.action,
              'detail': row.detail, 'created_at': row.created_at}
             for row, username in rows]
+
+
+# ---------- 商城商品 ----------
+
+@router.get('/products')
+def admin_products(admin=Depends(require_admin), db: Session = Depends(get_db)):
+    rows = db.query(Product).order_by(Product.id).all()
+    return [product_to_dict(p, on_sale_only=False) for p in rows]
+
+
+@router.put('/products/{product_id}')
+def update_product(product_id: int, data: ProductUpdate,
+                   admin=Depends(require_admin), db: Session = Depends(get_db)):
+    """修改商品名称、价格、库存，或上架 / 下架"""
+    product = db.query(Product).filter(Product.id == product_id).first()
+    if product is None:
+        raise HTTPException(status_code=404, detail='商品不存在')
+    changes = []
+    if data.name is not None:
+        name = data.name.strip()
+        if not name:
+            raise HTTPException(status_code=400, detail='商品名称不能为空')
+        if name != product.name:
+            changes.append(f'名称改为「{name}」')
+            product.name = name[:128]
+    if data.price is not None:
+        if data.price < 0 or data.price > 99999:
+            raise HTTPException(status_code=400, detail='价格需在 0 到 99999 之间')
+        if data.price != product.price:
+            changes.append(f'价格改为 ¥{data.price:.2f}')
+            product.price = round(data.price, 2)
+    if data.stock is not None:
+        if data.stock < 0 or data.stock > 99999:
+            raise HTTPException(status_code=400, detail='库存需在 0 到 99999 之间')
+        if data.stock != product.stock:
+            changes.append(f'库存改为 {data.stock}')
+            product.stock = int(data.stock)
+    if data.is_on is not None:
+        state = 1 if data.is_on else 0
+        if state != product.is_on:
+            changes.append('上架' if state else '下架')
+            product.is_on = state
+    if changes:
+        _log(db, admin, '商品管理', f'商品 #{product.id} {product.name}：' + '，'.join(changes))
+        db.commit()
+    return {'ok': True, 'message': '已保存' if changes else '没有改动',
+            'product': product_to_dict(product, on_sale_only=False)}
