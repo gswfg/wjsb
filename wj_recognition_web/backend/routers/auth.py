@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -6,13 +6,15 @@ from database import get_db, now
 from deps import get_current_user
 from models import Log, User
 from schemas import LoginIn, RegisterIn
-from security import hash_password, verify_password
+from security import (REMEMBER_COOKIE, REMEMBER_MAX_AGE, hash_password,
+                      make_remember_token, verify_password)
 
 router = APIRouter(prefix='/api/auth', tags=['认证'])
 
 
 @router.post('/login')
-def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
+def login(data: LoginIn, request: Request, response: Response,
+          db: Session = Depends(get_db)):
     username = data.username.strip().lower()
     user = db.query(User).filter(func.lower(User.username) == username).first()
     if user is None or not verify_password(user.password, data.password):
@@ -21,6 +23,11 @@ def login(data: LoginIn, request: Request, db: Session = Depends(get_db)):
         raise HTTPException(status_code=403, detail='该账号已被禁用，请联系管理员')
 
     request.session['user_id'] = user.id
+    if data.remember:
+        response.set_cookie(REMEMBER_COOKIE, make_remember_token(user.id),
+                            max_age=REMEMBER_MAX_AGE, httponly=True, samesite='lax')
+    else:
+        response.delete_cookie(REMEMBER_COOKIE)
     db.add(Log(user_id=user.id, action='登录', detail=f'用户 {user.username} 登录成功',
                created_at=now()))
     db.commit()
@@ -46,12 +53,14 @@ def register(data: RegisterIn, db: Session = Depends(get_db)):
 
 
 @router.post('/logout')
-def logout(request: Request, user=Depends(get_current_user), db: Session = Depends(get_db)):
+def logout(request: Request, response: Response, user=Depends(get_current_user),
+           db: Session = Depends(get_db)):
     if user is not None:
         db.add(Log(user_id=user.id, action='退出', detail=f'用户 {user.username} 退出登录',
                    created_at=now()))
         db.commit()
     request.session.clear()
+    response.delete_cookie(REMEMBER_COOKIE)
     return {'ok': True}
 
 

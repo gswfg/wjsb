@@ -59,7 +59,7 @@ npm run build     # 生成 dist，后端自动托管
 5. **个人中心**（`/profile`）：统计、修改密码
 6. **文具商城**（`/shop`）：按类别筛选 / 搜索商品，加入购物车、提交订单、模拟支付 / 取消、我的订单（演示商城，不产生真实交易）
 
-登录页、注册页和首页都有可拖动的弧形文具轮播；点击卡片可查看该类文具的介绍、常见种类和识别提示。
+登录页、注册页和首页都有可拖动的弧形文具轮播；点击卡片可查看该类文具的介绍、常见种类和识别提示。登录页的「记住我」默认关闭，只保留浏览器会话；勾选后写入 7 天有效的签名 Cookie，退出登录时清除。
 
 商城接口：`GET /api/shop/products`、`GET/POST /api/shop/cart`、`PUT/DELETE /api/shop/cart/{id}`、`POST /api/shop/orders`、`GET /api/shop/orders`、`POST /api/shop/orders/{id}/pay`、`POST /api/shop/orders/{id}/cancel`。
 

@@ -3,11 +3,16 @@ from sqlalchemy.orm import Session
 
 from database import get_db
 from models import User
+from security import REMEMBER_COOKIE, verify_remember_token
 
 
 def get_current_user(request: Request, db: Session = Depends(get_db)):
-    """从 session 里取出当前登录用户，没登录返回 None"""
+    """从 session 或「记住我」Cookie 中取出当前用户，没登录返回 None"""
     user_id = request.session.get('user_id')
+    if not user_id:
+        user_id = verify_remember_token(request.cookies.get(REMEMBER_COOKIE, ''))
+        if user_id:
+            request.session['user_id'] = user_id
     if not user_id:
         return None
     return db.query(User).filter(User.id == user_id).first()

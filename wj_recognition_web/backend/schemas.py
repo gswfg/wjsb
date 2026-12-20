@@ -6,6 +6,7 @@ class LoginIn(BaseModel):
 
     username: str
     password: str
+    remember: bool = False
 
 
 class RegisterIn(BaseModel):

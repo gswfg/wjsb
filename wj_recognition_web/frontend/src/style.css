@@ -207,6 +207,8 @@ img { max-width: 100%; }
 /* ---------- forms ---------- */
 .form-stack { display: flex; flex-direction: column; gap: 12px; }
 .form-stack label { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--grey); }
+.form-stack label.remember-line { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
+.form-stack label.remember-line input { width: 15px; height: 15px; padding: 0; accent-color: var(--green); }
 
 input, select, textarea {
   padding: 9px 12px;

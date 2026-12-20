@@ -18,7 +18,8 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title='文具图像识别（FastAPI + Vue）', version='1.0.0', lifespan=lifespan)
-app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, same_site='lax')
+# 不设置 max_age：默认会话 Cookie 关掉浏览器即失效；长期登录由登录页「记住我」控制
+app.add_middleware(SessionMiddleware, secret_key=SESSION_SECRET, same_site='lax', max_age=None)
 
 app.include_router(auth.router)
 app.include_router(predict.router)

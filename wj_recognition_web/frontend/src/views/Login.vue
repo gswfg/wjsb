@@ -6,7 +6,7 @@ import AuthLayout from '../components/AuthLayout.vue'
 
 const router = useRouter()
 const route = useRoute()
-const form = reactive({ username: '', password: '' })
+const form = reactive({ username: '', password: '', remember: false })
 const message = ref('')
 const loading = ref(false)
 
@@ -20,7 +20,8 @@ async function submit() {
   try {
     const res = await api.post('/api/auth/login', {
       username: form.username,
-      password: form.password
+      password: form.password,
+      remember: form.remember
     })
     store.setUser(res.data.user)
     store.loadCartCount()
@@ -39,6 +40,9 @@ async function submit() {
     <form class="form-stack" @submit.prevent="submit">
       <label>用户名<input v-model="form.username" autocomplete="username" /></label>
       <label>密码<input v-model="form.password" type="password" autocomplete="current-password" /></label>
+      <label class="remember-line">
+        <input v-model="form.remember" type="checkbox" /> 记住我（7 天内免登录）
+      </label>
       <p v-if="message" class="error">{{ message }}</p>
       <button class="btn primary block" :disabled="loading">{{ loading ? '登录中...' : '登录' }}</button>
     </form>
