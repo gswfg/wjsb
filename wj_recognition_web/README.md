@@ -52,7 +52,7 @@ npm run build     # 生成 dist，后端自动托管
 
 ## 用户端功能（6 个模块）
 
-1. **图像识别**（`/`）：支持一次选择多张图片（最多 30 张）依次识别，或摄像头拍照加入列表；缩略图切换/移除、批量汇总与单张概率分布，10 种预测模式
+1. **图像识别**（`/`）：支持一次选择多张图片（最多 30 张）依次识别，或摄像头拍照加入列表；缩略图切换/移除、批量汇总与单张概率分布，10 种预测模式；识别结果卡片内可就地纠错（`POST /api/predict/correct`，写入反馈表与操作日志，管理端确认后同一张图再识别自动套用正确类别）
 2. **聊天助手**（`/chat`）：上传图片识别，或输入文字提问（`POST /api/chat`）；识别结果可就地纠错（`POST /api/chat/correct`，写入反馈表，不改动原始识别记录）。纠错会记住图片感知哈希，管理端确认后（`GET/PUT /api/admin/corrections`）同一张图再识别自动套用正确类别，可撤销/恢复。
 3. **识别历史**（`/history`）：分页、删除、统计
 4. **意见反馈**（`/feedback`）：提交与查看
@@ -66,7 +66,7 @@ npm run build     # 生成 dist，后端自动托管
 ## 数据库
 
 MySQL：`127.0.0.1:3306`，用户 `root`，密码 `123456`，库 `fastapi_db`（`config.py` / `.env` 可改，见 `.env.example`）。
-表：`users`、`records`、`feedback`、`logs`、`products`、`cart_items`、`orders`、`order_items`；启动时 `seed.py` 自动建表、初始化管理员，并在商品表为空时写入 18 件演示商品。
+表：`users`、`records`、`feedback`、`logs`、`corrections`、`products`、`cart_items`、`orders`、`order_items`；启动时 `seed.py` 自动建表、初始化管理员，并在商品表为空时写入 18 件演示商品。
 
 ## 管理员端
 

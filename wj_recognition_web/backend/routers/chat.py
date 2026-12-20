@@ -9,14 +9,14 @@ from sqlalchemy.orm import Session
 from config import ALLOWED_EXTS, MODE_LABELS, UPLOAD_DIR
 from database import get_db, now
 from deps import require_user
-from models import Correction, Feedback, Log, Record
+from models import Correction, Log, Record
 from schemas import CorrectionIn
-from services.image_hash import dhash, find_correction, hash_to_hex
+from services.corrections import STATIONERY_CLASSES, submit_correction
+from services.image_hash import find_correction
 from services.predictor_service import get_default_mode, get_predictor
 
 router = APIRouter(prefix='/api/chat', tags=['聊天助手'])
 
-STATIONERY_CLASSES = ['订书机', '笔', '本子', '尺子', '橡皮', '杯子']
 NON_STATIONERY = {'杯子'}
 UNREADABLE_MSG = '无法识别，请上传清晰、主体明确的图片。'
 QA_IRRELEVANT_MSG = '仅回答与本项目及六类物品相关的问题。'
@@ -87,48 +87,7 @@ def _save_base64_image(data_url):
 def correct_recognition(data: CorrectionIn, user=Depends(require_user),
                         db: Session = Depends(get_db)):
     """就地纠错：登记正确类别，写入反馈与日志，并记住这张图的特征供下次识别自动套用"""
-    correct_class = (data.correct_class or '').strip()
-    if correct_class not in STATIONERY_CLASSES:
-        raise HTTPException(status_code=400, detail='请选择有效的类别')
-    record = (db.query(Record)
-              .filter(Record.id == data.record_id, Record.user_id == user.id)
-              .first())
-    if not record:
-        raise HTTPException(status_code=404, detail='识别记录不存在')
-
-    note = (data.note or '').strip()[:200]
-    detail = (f'识别纠错：记录 #{record.id}「{record.predicted}」'
-              f'→「{correct_class}」' + (f'，备注：{note}' if note else ''))
-
-    # 记住这张图的感知哈希；同一张图（或轻微压缩/缩放）下次识别会自动套用正确类别
-    remembered = False
-    image_path = os.path.join(UPLOAD_DIR, os.path.basename(record.image or ''))
-    if os.path.isfile(image_path):
-        try:
-            img_hash = hash_to_hex(dhash(Image.open(image_path).convert('RGB')))
-            existing = (db.query(Correction)
-                        .filter(Correction.img_hash == img_hash,
-                                Correction.user_id == user.id).first())
-            if existing:
-                existing.correct_class = correct_class
-                existing.predicted = record.predicted
-                existing.note = note
-                existing.status = '待确认'
-            else:
-                db.add(Correction(user_id=user.id, record_id=record.id, img_hash=img_hash,
-                                  predicted=record.predicted, correct_class=correct_class,
-                                  note=note, hits=0, status='待确认', created_at=now()))
-            remembered = True
-        except Exception:
-            remembered = False
-
-    db.add(Feedback(user_id=user.id, content=detail, status='待处理', created_at=now()))
-    db.add(Log(user_id=user.id, action='纠错', detail=detail[:80], created_at=now()))
-    db.commit()
-    return {
-        'ok': True, 'message': '纠错已提交，待管理员确认后生效',
-        'correct_class': correct_class, 'remembered': remembered,
-    }
+    return submit_correction(db, user, data.record_id, data.correct_class, data.note)
 
 
 @router.post('')

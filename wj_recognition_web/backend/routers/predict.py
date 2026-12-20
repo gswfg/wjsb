@@ -10,6 +10,8 @@ from config import ALLOWED_EXTS, MODE_LABELS, UPLOAD_DIR
 from database import get_db, now
 from deps import require_user
 from models import Correction, Log, Record
+from schemas import CorrectionIn
+from services.corrections import submit_correction
 from services.image_hash import find_correction
 from services.predictor_service import get_default_mode, get_predictor
 
@@ -36,6 +38,13 @@ def save_base64_image(data_url: str):
     with open(path, 'wb') as f:
         f.write(raw)
     return filename, path
+
+
+@router.post('/predict/correct')
+def correct_prediction(data: CorrectionIn, user=Depends(require_user),
+                       db: Session = Depends(get_db)):
+    """识别结果就地纠错：写入反馈与操作日志，并记住图片特征供下次识别自动套用"""
+    return submit_correction(db, user, data.record_id, data.correct_class, data.note)
 
 
 @router.get('/models')

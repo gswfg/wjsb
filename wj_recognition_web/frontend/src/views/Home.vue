@@ -4,6 +4,7 @@ import { api } from '../store'
 import ShowcaseCarousel from '../components/ShowcaseCarousel.vue'
 
 const MAX_FILES = 30
+const CLASSES = ['订书机', '笔', '本子', '尺子', '橡皮', '杯子']
 const uploadCard = ref(null)
 
 const modes = ref({})
@@ -81,7 +82,13 @@ function createItem({ file, dataUrl, name, previewUrl }) {
     name: name || '图片',
     status: 'pending',
     result: null,
-    error: ''
+    error: '',
+    correctOpen: false,
+    correctClass: '',
+    correctNote: '',
+    correctBusy: false,
+    correction: null,
+    correctError: ''
   }
 }
 
@@ -225,6 +232,9 @@ async function predict() {
     it.status = 'predicting'
     it.result = null
     it.error = ''
+    it.correction = null
+    it.correctOpen = false
+    it.correctError = ''
     const fd = new FormData()
     fd.append('mode', runMode)
     if (it.file) fd.append('image', it.file)
@@ -244,6 +254,42 @@ async function predict() {
   predicting.value = false
   if (failed) {
     message.value = `${targets.length} 张中有 ${failed} 张识别失败，可再次点击「开始识别」重试`
+  }
+}
+
+// ---------- 结果卡片内就地纠错 ----------
+function openCorrect(it) {
+  it.correctOpen = true
+  it.correctClass = ''
+  it.correctNote = ''
+  it.correctError = ''
+}
+
+function closeCorrect(it) {
+  it.correctOpen = false
+  it.correctError = ''
+}
+
+async function submitCorrect(it) {
+  if (!it.correctClass) {
+    it.correctError = '请先选择这张图实际的类别'
+    return
+  }
+  if (!it.result?.id) return
+  it.correctBusy = true
+  it.correctError = ''
+  try {
+    const res = await api.post('/api/predict/correct', {
+      record_id: it.result.id,
+      correct_class: it.correctClass,
+      note: it.correctNote
+    })
+    it.correction = { class: res.data.correct_class, remembered: res.data.remembered }
+    it.correctOpen = false
+  } catch (e) {
+    it.correctError = e.response?.data?.detail || e.message
+  } finally {
+    it.correctBusy = false
   }
 }
 
@@ -413,6 +459,49 @@ onBeforeUnmount(() => {
                 </div>
               </div>
               <div v-if="it.result && activeItem && it.id === activeItem.id" class="result-probs">
+                <div class="result-feedback">
+                  <p v-if="it.correction" class="correct-done">
+                    ✓ 已提交纠错：实际为「{{ it.correction.class }}」{{ it.correction.remembered ? '，待管理员确认后生效' : '，感谢反馈' }}
+                  </p>
+                  <template v-else>
+                    <button
+                      v-if="!it.correctOpen"
+                      type="button"
+                      class="btn small correct-trigger"
+                      @click="openCorrect(it)"
+                    >识别错了？点这里纠错</button>
+                    <div v-if="it.correctOpen" class="correct-form">
+                      <p class="correct-label">这张图实际是：</p>
+                      <div class="correct-chips">
+                        <button
+                          v-for="c in CLASSES"
+                          :key="c"
+                          type="button"
+                          class="correct-chip"
+                          :class="{ active: it.correctClass === c }"
+                          @click="it.correctClass = c"
+                        >{{ c }}</button>
+                      </div>
+                      <textarea
+                        v-model="it.correctNote"
+                        rows="2"
+                        maxlength="200"
+                        placeholder="补充说明（选填），如：这是订书机，模型误判成了橡皮"
+                      ></textarea>
+                      <p v-if="it.correctError" class="error" style="margin: 4px 0 0">{{ it.correctError }}</p>
+                      <div class="correct-actions">
+                        <button
+                          type="button"
+                          class="btn small primary"
+                          :disabled="it.correctBusy"
+                          @click="submitCorrect(it)"
+                        >{{ it.correctBusy ? '提交中...' : '提交纠错' }}</button>
+                        <button type="button" class="btn small" :disabled="it.correctBusy" @click="closeCorrect(it)">取消</button>
+                      </div>
+                      <p class="correct-hint">提交后写入反馈与操作日志；管理员确认后，这张图（或相似图）下次识别会自动套用正确类别。</p>
+                    </div>
+                  </template>
+                </div>
                 <router-link class="shop-link" :to="{ path: '/shop', query: { category: it.result.class } }">识别出的是「{{ it.result.class }}」，去商城看看同类文具 →</router-link>
                 <p class="muted small" style="margin: 0 0 4px">各类别概率</p>
                 <div v-for="p in it.result.probs" :key="p.name" class="prob-row">

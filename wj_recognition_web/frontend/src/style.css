@@ -367,6 +367,8 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .result-corrected { margin: 3px 0 0; color: #1d6b4a; font-size: 11px; font-weight: 600; }
 .error-inline { margin: 0 0 2px; color: #a3261c; font-size: 12px; line-height: 1.5; word-break: break-word; }
 .result-probs { margin-top: 8px; padding: 8px 10px; background: #f3f7ea; border-radius: 12px; }
+.result-feedback { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed var(--line); }
+.correct-hint { margin: 6px 0 0; font-size: 11px; color: var(--grey); line-height: 1.5; }
 .result-probs .prob-row { margin: 4px 0; font-size: 12px; grid-template-columns: 56px 1fr 52px; }
 .result-probs .prob-bar { background: #fff; }
 
