@@ -30,6 +30,14 @@ class FeedbackIn(BaseModel):
     content: str
 
 
+class CorrectionIn(BaseModel):
+    """聊天识别结果的纠错请求"""
+
+    record_id: int
+    correct_class: str
+    note: str = ''
+
+
 class ModeIn(BaseModel):
     """设置默认预测模式"""
 

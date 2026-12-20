@@ -26,6 +26,49 @@ const quickQuestions = [
   '怎么使用这个助手？'
 ]
 
+const classes = ['订书机', '笔', '本子', '尺子', '橡皮', '杯子']
+const correctOpen = ref(-1)
+const correctClass = ref('')
+const correctNote = ref('')
+const correctBusy = ref(false)
+
+async function openCorrect(idx) {
+  correctOpen.value = idx
+  correctClass.value = ''
+  correctNote.value = ''
+  message.value = ''
+  await nextTick()
+  if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
+}
+
+function closeCorrect() {
+  correctOpen.value = -1
+}
+
+async function submitCorrect(idx, msg) {
+  if (!correctClass.value) {
+    message.value = '请先选择这张图实际的类别'
+    return
+  }
+  correctBusy.value = true
+  try {
+    const res = await api.post('/api/chat/correct', {
+      record_id: msg.record_id,
+      correct_class: correctClass.value,
+      note: correctNote.value
+    })
+    msg.correction = { class: res.data.correct_class }
+    correctOpen.value = -1
+    message.value = ''
+  } catch (e) {
+    message.value = e.response?.data?.detail || e.message
+  } finally {
+    correctBusy.value = false
+    await nextTick()
+    if (listRef.value) listRef.value.scrollTop = listRef.value.scrollHeight
+  }
+}
+
 async function loadModels() {
   try {
     const res = await api.get('/api/models')
@@ -124,6 +167,41 @@ onMounted(loadModels)
                       <span>{{ c.name }}</span>
                       <div class="prob-bar"><i :style="{ width: c.prob + '%' }"></i></div>
                       <span>{{ c.prob }}%</span>
+                    </div>
+                    <div v-if="msg.record_id" class="chat-correct">
+                      <p v-if="msg.correction" class="correct-done">
+                        ✓ 已提交纠错：实际为「{{ msg.correction.class }}」，感谢反馈
+                      </p>
+                      <template v-else>
+                        <button type="button" class="btn small correct-trigger" @click="openCorrect(idx)">
+                          识别错了？点这里纠错
+                        </button>
+                        <div v-if="correctOpen === idx" class="correct-form">
+                          <p class="correct-label">这张图实际是：</p>
+                          <div class="correct-chips">
+                            <button
+                              v-for="c in classes"
+                              :key="c"
+                              type="button"
+                              class="correct-chip"
+                              :class="{ active: correctClass === c }"
+                              @click="correctClass = c"
+                            >{{ c }}</button>
+                          </div>
+                          <textarea
+                            v-model="correctNote"
+                            rows="2"
+                            maxlength="200"
+                            placeholder="补充说明（选填）"
+                          ></textarea>
+                          <div class="correct-actions">
+                            <button type="button" class="btn small primary" :disabled="correctBusy" @click="submitCorrect(idx, msg)">
+                              {{ correctBusy ? '提交中...' : '提交纠错' }}
+                            </button>
+                            <button type="button" class="btn small" @click="closeCorrect">取消</button>
+                          </div>
+                        </div>
+                      </template>
                     </div>
                   </template>
                   <p v-else class="chat-text">{{ msg.message || '无法识别' }}</p>

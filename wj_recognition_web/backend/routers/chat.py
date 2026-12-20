@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from config import ALLOWED_EXTS, MODE_LABELS, UPLOAD_DIR
 from database import get_db, now
 from deps import require_user
-from models import Log, Record
+from models import Feedback, Log, Record
+from schemas import CorrectionIn
 from services.predictor_service import get_default_mode, get_predictor
 
 router = APIRouter(prefix='/api/chat', tags=['聊天助手'])
@@ -79,6 +80,28 @@ def _save_base64_image(data_url):
     with open(path, 'wb') as f:
         f.write(raw)
     return filename, path
+
+
+@router.post('/correct')
+def correct_recognition(data: CorrectionIn, user=Depends(require_user),
+                        db: Session = Depends(get_db)):
+    """就地纠错：登记正确类别，写入反馈与日志，不改动原始识别记录"""
+    correct_class = (data.correct_class or '').strip()
+    if correct_class not in STATIONERY_CLASSES:
+        raise HTTPException(status_code=400, detail='请选择有效的类别')
+    record = (db.query(Record)
+              .filter(Record.id == data.record_id, Record.user_id == user.id)
+              .first())
+    if not record:
+        raise HTTPException(status_code=404, detail='识别记录不存在')
+
+    note = (data.note or '').strip()[:200]
+    detail = (f'识别纠错：记录 #{record.id}「{record.predicted}」'
+              f'→「{correct_class}」' + (f'，备注：{note}' if note else ''))
+    db.add(Feedback(user_id=user.id, content=detail, status='待处理', created_at=now()))
+    db.add(Log(user_id=user.id, action='纠错', detail=detail[:80], created_at=now()))
+    db.commit()
+    return {'ok': True, 'message': '纠错已提交，感谢反馈', 'correct_class': correct_class}
 
 
 @router.post('')

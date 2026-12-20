@@ -465,6 +465,42 @@ th { color: var(--grey); font-weight: 600; }
   margin-bottom: 6px;
 }
 .chat-result { margin: 0 0 4px; font-size: 15px; }
+.chat-correct {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+}
+.correct-trigger { padding: 3px 10px; font-size: 12px; }
+.correct-done { margin: 0; color: #1d6b4a; font-size: 12px; font-weight: 600; }
+.correct-form {
+  margin-top: 8px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: #fff;
+}
+.correct-label { margin: 0 0 6px; font-size: 12px; }
+.correct-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.correct-chip {
+  padding: 4px 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: #f8faf3;
+  color: var(--ink);
+  font-size: 12px;
+  cursor: pointer;
+}
+.correct-chip.active { background: var(--green); color: #fff; border-color: var(--green); }
+.correct-form textarea {
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+  font-size: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 6px 8px;
+}
+.correct-actions { display: flex; gap: 6px; margin-top: 6px; }
 .chat-preview {
   display: flex;
   align-items: center;
