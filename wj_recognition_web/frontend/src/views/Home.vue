@@ -394,6 +394,9 @@ onBeforeUnmount(() => {
                       <span class="result-conf">{{ it.result.confidence }}%</span>
                     </p>
                     <p class="result-meta">{{ it.name }} · {{ it.result.mode_label }}</p>
+                    <p v-if="it.result.corrected" class="result-corrected">
+                      已纠错：原「{{ it.result.original_class }}」→ 现「{{ it.result.class }}」
+                    </p>
                   </template>
                   <template v-else-if="it.status === 'predicting'">
                     <p class="result-line"><span class="muted small">识别中...</span></p>

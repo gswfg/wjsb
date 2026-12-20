@@ -9,8 +9,9 @@ from sqlalchemy.orm import Session
 from config import ALLOWED_EXTS, MODE_LABELS, UPLOAD_DIR
 from database import get_db, now
 from deps import require_user
-from models import Feedback, Log, Record
+from models import Correction, Feedback, Log, Record
 from schemas import CorrectionIn
+from services.image_hash import dhash, find_correction, hash_to_hex
 from services.predictor_service import get_default_mode, get_predictor
 
 router = APIRouter(prefix='/api/chat', tags=['聊天助手'])
@@ -85,7 +86,7 @@ def _save_base64_image(data_url):
 @router.post('/correct')
 def correct_recognition(data: CorrectionIn, user=Depends(require_user),
                         db: Session = Depends(get_db)):
-    """就地纠错：登记正确类别，写入反馈与日志，不改动原始识别记录"""
+    """就地纠错：登记正确类别，写入反馈与日志，并记住这张图的特征供下次识别自动套用"""
     correct_class = (data.correct_class or '').strip()
     if correct_class not in STATIONERY_CLASSES:
         raise HTTPException(status_code=400, detail='请选择有效的类别')
@@ -98,10 +99,36 @@ def correct_recognition(data: CorrectionIn, user=Depends(require_user),
     note = (data.note or '').strip()[:200]
     detail = (f'识别纠错：记录 #{record.id}「{record.predicted}」'
               f'→「{correct_class}」' + (f'，备注：{note}' if note else ''))
+
+    # 记住这张图的感知哈希；同一张图（或轻微压缩/缩放）下次识别会自动套用正确类别
+    remembered = False
+    image_path = os.path.join(UPLOAD_DIR, os.path.basename(record.image or ''))
+    if os.path.isfile(image_path):
+        try:
+            img_hash = hash_to_hex(dhash(Image.open(image_path).convert('RGB')))
+            existing = (db.query(Correction)
+                        .filter(Correction.img_hash == img_hash,
+                                Correction.user_id == user.id).first())
+            if existing:
+                existing.correct_class = correct_class
+                existing.predicted = record.predicted
+                existing.note = note
+                existing.status = '待确认'
+            else:
+                db.add(Correction(user_id=user.id, record_id=record.id, img_hash=img_hash,
+                                  predicted=record.predicted, correct_class=correct_class,
+                                  note=note, hits=0, status='待确认', created_at=now()))
+            remembered = True
+        except Exception:
+            remembered = False
+
     db.add(Feedback(user_id=user.id, content=detail, status='待处理', created_at=now()))
     db.add(Log(user_id=user.id, action='纠错', detail=detail[:80], created_at=now()))
     db.commit()
-    return {'ok': True, 'message': '纠错已提交，感谢反馈', 'correct_class': correct_class}
+    return {
+        'ok': True, 'message': '纠错已提交，待管理员确认后生效',
+        'correct_class': correct_class, 'remembered': remembered,
+    }
 
 
 @router.post('')
@@ -135,7 +162,19 @@ async def chat(message: str = Form(''), image: UploadFile = File(None),
         mode_used = result['mode']
         classes = [{'name': p['name'], 'prob': p['value']} for p in result['probs']]
 
-        if confidence < RECOGNIZE_MIN_CONF:
+        # 命中纠错记忆：这张图（或相似图）曾被用户纠正，直接套用正确类别
+        correction = None
+        original_class = None
+        corrected_by = None
+        hit, dist = find_correction(db, pil, Correction)
+        if hit is not None:
+            original_class = class_name
+            class_name = hit.correct_class
+            corrected_by = hit.id
+            hit.hits = (hit.hits or 0) + 1
+            db.commit()
+
+        if confidence < RECOGNIZE_MIN_CONF and hit is None:
             return {
                 'ok': True, 'type': 'recognition', 'status': 'unreadable',
                 'items': [], 'message': UNREADABLE_MSG, 'confidence': confidence,
@@ -144,9 +183,11 @@ async def chat(message: str = Form(''), image: UploadFile = File(None),
             }
 
         is_stationery = class_name not in NON_STATIONERY
+        note = ('属于文具' if is_stationery else '干扰项，不属于文具')
+        if corrected_by:
+            note += f'（根据纠错记忆修正，原识别为「{original_class}」）'
         item = {
-            'name': class_name, 'is_stationery': is_stationery,
-            'note': '属于文具' if is_stationery else '干扰项，不属于文具',
+            'name': class_name, 'is_stationery': is_stationery, 'note': note,
         }
         record = Record(user_id=user.id, mode=mode_used, predicted=class_name,
                         confidence=confidence, image=filename, created_at=now())
@@ -154,9 +195,10 @@ async def chat(message: str = Form(''), image: UploadFile = File(None),
         db.commit()
         db.refresh(record)
 
-        db.add(Log(user_id=user.id, action='聊天识别',
-                   detail=f'{MODE_LABELS.get(mode_used, mode_used)} 识别为 {class_name}',
-                   created_at=now()))
+        log_detail = f'{MODE_LABELS.get(mode_used, mode_used)} 识别为 {class_name}'
+        if corrected_by:
+            log_detail += f'（纠错记忆 #{corrected_by} 修正，原为 {original_class}）'
+        db.add(Log(user_id=user.id, action='聊天识别', detail=log_detail, created_at=now()))
         db.commit()
 
         return {
@@ -164,6 +206,7 @@ async def chat(message: str = Form(''), image: UploadFile = File(None),
             'message': '', 'confidence': confidence, 'classes': classes,
             'mode': mode_used, 'mode_label': MODE_LABELS.get(mode_used, mode_used),
             'image_url': '/uploads/' + filename, 'record_id': record.id,
+            'corrected': bool(corrected_by), 'original_class': original_class,
         }
     except HTTPException:
         raise

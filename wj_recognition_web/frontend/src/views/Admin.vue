@@ -8,6 +8,7 @@ const tabs = [
   { key: 'records', label: '识别记录' },
   { key: 'models', label: '模型管理' },
   { key: 'feedback', label: '反馈管理' },
+  { key: 'corrections', label: '纠错记忆' },
   { key: 'products', label: '商品管理' },
   { key: 'logs', label: '操作日志' }
 ]
@@ -23,6 +24,7 @@ const records = ref({ items: [], total: 0, page: 1, pages: 1, classes: [] })
 const predicted = ref('')
 const models = ref(null)
 const feedbackList = ref([])
+const corrections = ref([])
 const logs = ref([])
 const uploadRole = ref('cnn')
 const uploadFile = ref(null)
@@ -81,6 +83,8 @@ async function load() {
       defaultMode.value = models.value.default_mode
     } else if (tab.value === 'feedback') {
       feedbackList.value = (await api.get('/api/admin/feedback')).data
+    } else if (tab.value === 'corrections') {
+      corrections.value = (await api.get('/api/admin/corrections')).data
     } else if (tab.value === 'products') {
       await loadProducts()
     } else if (tab.value === 'logs') {
@@ -166,6 +170,17 @@ async function doneFeedback(id) {
   }
 }
 
+async function updateCorrection(c, payload, confirmText) {
+  if (confirmText && !window.confirm(confirmText)) return
+  try {
+    const res = await api.put(`/api/admin/corrections/${c.id}`, payload)
+    setMsg(res.data)
+    await load()
+  } catch (e) {
+    setErr(e)
+  }
+}
+
 
 async function deleteRecord(id) {
   if (!window.confirm('确定删除这条识别记录吗？')) return
@@ -225,6 +240,7 @@ onMounted(load)
         <div class="stat-box"><span>识别记录</span><b>{{ dashboard.records_count }}</b></div>
         <div class="stat-box"><span>今日识别</span><b>{{ dashboard.today_count }}</b></div>
         <div class="stat-box"><span>待处理反馈</span><b>{{ dashboard.feedback_count }}</b></div>
+        <div class="stat-box"><span>待确认纠错</span><b>{{ dashboard.pending_corrections }}</b></div>
         <div class="stat-box"><span>商城订单</span><b>{{ dashboard.orders_count }}</b></div>
         <div class="stat-box"><span>商城销售额</span><b>¥{{ dashboard.shop_income }}</b></div>
       </div>
@@ -356,6 +372,35 @@ onMounted(load)
               <button class="btn small danger" @click="deleteFeedback(item.id)">删除</button>
             </td>
           </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- 纠错记忆 -->
+    <div v-if="tab === 'corrections'" class="card">
+      <h2>纠错记忆 <span class="muted small">用户提交后需确认生效，生效后同一张图会自动识别为纠正类别</span></h2>
+      <table>
+        <thead><tr><th>ID</th><th>用户</th><th>原识别</th><th>纠正为</th><th>备注</th><th>命中</th><th>状态</th><th>时间</th><th>操作</th></tr></thead>
+        <tbody>
+          <tr v-for="c in corrections" :key="c.id">
+            <td>{{ c.id }}</td>
+            <td>{{ c.username }}</td>
+            <td>{{ c.predicted }}</td>
+            <td><b>{{ c.correct_class }}</b></td>
+            <td>{{ c.note || '-' }}</td>
+            <td>{{ c.hits }}</td>
+            <td>
+              <span :class="c.status === '生效' ? 'tag-ok' : (c.status === '待确认' ? 'tag-warn' : '')">{{ c.status }}</span>
+            </td>
+            <td>{{ c.created_at }}</td>
+            <td class="btn-row">
+              <button v-if="c.status === '待确认'" class="btn small primary" @click="updateCorrection(c, { status: '生效' }, '确认后这张图会自动按纠正类别识别，确定？')">确认生效</button>
+              <button v-if="c.status === '生效'" class="btn small" @click="updateCorrection(c, { status: '已撤销' }, '撤销后这张图将恢复模型原识别结果，确定？')">撤销</button>
+              <button v-if="c.status === '已撤销'" class="btn small" @click="updateCorrection(c, { status: '生效' })">恢复生效</button>
+              <button class="btn small danger" @click="updateCorrection(c, { deleted: true }, '确定删除这条纠错记忆？')">删除</button>
+            </td>
+          </tr>
+          <tr v-if="!corrections.length"><td colspan="9" class="muted">暂无纠错记忆</td></tr>
         </tbody>
       </table>
     </div>

@@ -364,6 +364,7 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--g
 .result-name { font-family: var(--display); font-size: 18px; font-weight: 700; letter-spacing: -0.01em; color: var(--green); }
 .result-conf { font-size: 14px; color: #1d6b4a; font-weight: 600; }
 .result-meta { margin: 0; color: var(--grey); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.result-corrected { margin: 3px 0 0; color: #1d6b4a; font-size: 11px; font-weight: 600; }
 .error-inline { margin: 0 0 2px; color: #a3261c; font-size: 12px; line-height: 1.5; word-break: break-word; }
 .result-probs { margin-top: 8px; padding: 8px 10px; background: #f3f7ea; border-radius: 12px; }
 .result-probs .prob-row { margin: 4px 0; font-size: 12px; grid-template-columns: 56px 1fr 52px; }
@@ -474,6 +475,15 @@ th { color: var(--grey); font-weight: 600; }
 }
 .correct-trigger { padding: 3px 10px; font-size: 12px; }
 .correct-done { margin: 0; color: #1d6b4a; font-size: 12px; font-weight: 600; }
+.correct-applied {
+  margin: 6px 0 4px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  background: #e9f5ec;
+  color: #1d6b4a;
+  font-size: 12px;
+  font-weight: 600;
+}
 .correct-form {
   margin-top: 8px;
   padding: 8px;

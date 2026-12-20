@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from config import ALLOWED_EXTS, MODE_LABELS, UPLOAD_DIR
 from database import get_db, now
 from deps import require_user
-from models import Log, Record
+from models import Correction, Log, Record
+from services.image_hash import find_correction
 from services.predictor_service import get_default_mode, get_predictor
 
 router = APIRouter(prefix='/api', tags=['识别'])
@@ -69,26 +70,38 @@ async def predict(mode: str = Form(None),
         if result is None:
             raise HTTPException(status_code=500, detail='模型未加载，无法预测')
 
-        record = Record(user_id=user.id, mode=result['mode'], predicted=result['class'],
+        class_name = result['class']
+        original_class = None
+        hit, dist = find_correction(db, pil, Correction)
+        if hit is not None:
+            original_class = class_name
+            class_name = hit.correct_class
+            hit.hits = (hit.hits or 0) + 1
+            db.commit()
+
+        record = Record(user_id=user.id, mode=result['mode'], predicted=class_name,
                         confidence=result['confidence'], image=filename, created_at=now())
         db.add(record)
         db.commit()
         db.refresh(record)
 
-        db.add(Log(user_id=user.id, action='预测',
-                   detail=f"{MODE_LABELS.get(result['mode'], result['mode'])} 预测为 {result['class']}",
-                   created_at=now()))
+        log_detail = f"{MODE_LABELS.get(result['mode'], result['mode'])} 预测为 {class_name}"
+        if original_class:
+            log_detail += f'（纠错记忆 #{hit.id} 修正，原为 {original_class}）'
+        db.add(Log(user_id=user.id, action='预测', detail=log_detail, created_at=now()))
         db.commit()
 
         return {
             'ok': True,
             'id': record.id,
-            'class': result['class'],
+            'class': class_name,
             'confidence': result['confidence'],
             'mode': result['mode'],
             'mode_label': MODE_LABELS.get(result['mode'], result['mode']),
             'probs': result['probs'],
             'image_url': '/uploads/' + filename,
+            'corrected': original_class is not None,
+            'original_class': original_class,
         }
     except HTTPException:
         raise

@@ -39,6 +39,14 @@ class CorrectionIn(BaseModel):
     note: str = ''
 
 
+class CorrectionUpdate(BaseModel):
+    """管理员修改纠错记忆：可改正确类别、状态，或删除"""
+
+    correct_class: str | None = None
+    status: str | None = None
+    deleted: bool = False
+
+
 class ModeIn(BaseModel):
     """设置默认预测模式"""
 

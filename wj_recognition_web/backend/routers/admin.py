@@ -10,8 +10,8 @@ from sqlalchemy.orm import Session
 from config import MODE_LABELS, MODEL_DIR, MODEL_FILENAME_MAP, UPLOAD_DIR
 from database import get_db, now
 from deps import require_admin
-from models import CartItem, Feedback, Log, Order, OrderItem, Product, Record, User
-from schemas import ModeIn, ProductUpdate
+from models import CartItem, Correction, Feedback, Log, Order, OrderItem, Product, Record, User
+from schemas import CorrectionUpdate, ModeIn, ProductUpdate
 from security import hash_password
 from services.helpers import paginate, record_to_dict, user_to_dict
 from routers.shop import product_to_dict
@@ -31,6 +31,7 @@ def dashboard(admin=Depends(require_admin), db: Session = Depends(get_db)):
     today = now()[:10]
     today_count = db.query(Record).filter(Record.created_at.like(today + '%')).count()
     feedback_count = db.query(Feedback).filter(Feedback.status == '待处理').count()
+    pending_corrections = db.query(Correction).filter(Correction.status == '待确认').count()
     orders_count = db.query(Order).count()
     paid_rows = db.query(Order.total).filter(Order.status == '已支付').all()
 
@@ -47,6 +48,7 @@ def dashboard(admin=Depends(require_admin), db: Session = Depends(get_db)):
         'records_count': records_count,
         'today_count': today_count,
         'feedback_count': feedback_count,
+        'pending_corrections': pending_corrections,
         'orders_count': orders_count,
         'shop_income': round(sum(t for (t,) in paid_rows), 2),
         'distribution': [{'predicted': name, 'c': count} for name, count in stat_rows],
@@ -85,6 +87,7 @@ def user_action(user_id: int, action: str, admin=Depends(require_admin),
         message = '密码已重置为 123456'
     elif action == 'delete':
         db.query(Record).filter(Record.user_id == user_id).delete()
+        db.query(Correction).filter(Correction.user_id == user_id).delete()
         db.query(Feedback).filter(Feedback.user_id == user_id).delete()
         db.query(CartItem).filter(CartItem.user_id == user_id).delete()
         db.query(OrderItem).filter(OrderItem.order_id.in_(
@@ -228,6 +231,44 @@ def feedback_done(feedback_id: int, admin=Depends(require_admin),
     _log(db, admin, '反馈管理', f'处理反馈 #{feedback_id}')
     db.commit()
     return {'ok': True, 'message': '已标记为处理完成'}
+
+
+# ---------- 纠错记忆 ----------
+@router.get('/corrections')
+def admin_corrections(admin=Depends(require_admin), db: Session = Depends(get_db)):
+    rows = (db.query(Correction, User.username)
+            .outerjoin(User, User.id == Correction.user_id)
+            .order_by(Correction.id.desc()).all())
+    return [{'id': c.id, 'user_id': c.user_id, 'username': username,
+             'record_id': c.record_id, 'predicted': c.predicted,
+             'correct_class': c.correct_class, 'note': c.note, 'hits': c.hits,
+             'status': c.status, 'created_at': c.created_at}
+            for c, username in rows]
+
+
+@router.put('/corrections/{correction_id}')
+def update_correction(correction_id: int, data: CorrectionUpdate,
+                      admin=Depends(require_admin), db: Session = Depends(get_db)):
+    item = db.query(Correction).filter(Correction.id == correction_id).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail='纠错记忆不存在')
+    if data.deleted:
+        db.delete(item)
+        _log(db, admin, '纠错记忆', f'删除纠错记忆 #{correction_id}')
+        db.commit()
+        return {'ok': True, 'message': '已删除'}
+    if data.correct_class is not None:
+        name = data.correct_class.strip()
+        if name not in ('订书机', '笔', '本子', '尺子', '橡皮', '杯子'):
+            raise HTTPException(status_code=400, detail='类别不合法')
+        item.correct_class = name
+    if data.status is not None:
+        if data.status not in ('待确认', '生效', '已撤销'):
+            raise HTTPException(status_code=400, detail='状态不合法')
+        item.status = data.status
+    _log(db, admin, '纠错记忆', f'修改纠错记忆 #{correction_id}')
+    db.commit()
+    return {'ok': True, 'message': '已保存'}
 
 
 @router.delete('/feedback/{feedback_id}')

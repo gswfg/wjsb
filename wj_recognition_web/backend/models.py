@@ -30,6 +30,23 @@ class Record(Base):
     created_at = Column(String(32), nullable=False)
 
 
+class Correction(Base):
+    """纠错记忆表：记住被纠正图片的感知哈希，再次识别同一张图时自动套用正确类别"""
+
+    __tablename__ = 'corrections'
+
+    id = Column(Integer, primary_key=True, index=True, autoincrement=True)
+    user_id = Column(Integer, nullable=False, index=True)
+    record_id = Column(Integer, nullable=False)
+    img_hash = Column(String(32), nullable=False, index=True)
+    predicted = Column(String(64), nullable=False)
+    correct_class = Column(String(64), nullable=False)
+    note = Column(Text)
+    hits = Column(Integer, nullable=False, default=0)
+    status = Column(String(16), nullable=False, default='生效')
+    created_at = Column(String(32), nullable=False)
+
+
 class Feedback(Base):
     """意见反馈表"""
 

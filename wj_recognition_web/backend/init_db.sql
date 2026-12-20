@@ -21,6 +21,20 @@ CREATE TABLE IF NOT EXISTS records (
     INDEX idx_user (user_id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+CREATE TABLE IF NOT EXISTS corrections (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    record_id INT NOT NULL,
+    img_hash VARCHAR(32) NOT NULL,
+    predicted VARCHAR(64) NOT NULL,
+    correct_class VARCHAR(64) NOT NULL,
+    note TEXT,
+    hits INT NOT NULL DEFAULT 0,
+    status VARCHAR(16) NOT NULL DEFAULT '生效',
+    created_at VARCHAR(32) NOT NULL,
+    INDEX idx_corr_hash (img_hash)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE IF NOT EXISTS feedback (
     id INT AUTO_INCREMENT PRIMARY KEY,
     user_id INT NOT NULL,

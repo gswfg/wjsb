@@ -57,7 +57,7 @@ async function submitCorrect(idx, msg) {
       correct_class: correctClass.value,
       note: correctNote.value
     })
-    msg.correction = { class: res.data.correct_class }
+    msg.correction = { class: res.data.correct_class, remembered: res.data.remembered }
     correctOpen.value = -1
     message.value = ''
   } catch (e) {
@@ -157,6 +157,9 @@ onMounted(loadModels)
                 <template v-if="msg.type === 'recognition'">
                   <template v-if="msg.status === 'ok' && msg.items && msg.items.length">
                     <p class="chat-result">识别结果：<b>{{ msg.items[0].name }}</b>（{{ msg.items[0].note }}）</p>
+                    <p v-if="msg.corrected" class="correct-applied">
+                      ✓ 这张图已纠错：原模型识别为「{{ msg.original_class }}」，现已自动按「{{ msg.items[0].name }}」显示
+                    </p>
                     <p class="muted small">
                       置信度 {{ msg.confidence }}% · {{ msg.mode_label }} ·
                       <span :class="msg.items[0].is_stationery ? 'tag-ok' : 'tag-warn'">
@@ -170,7 +173,7 @@ onMounted(loadModels)
                     </div>
                     <div v-if="msg.record_id" class="chat-correct">
                       <p v-if="msg.correction" class="correct-done">
-                        ✓ 已提交纠错：实际为「{{ msg.correction.class }}」，感谢反馈
+                        ✓ 已提交纠错：实际为「{{ msg.correction.class }}」{{ msg.correction.remembered ? '，待管理员确认后生效' : '，感谢反馈' }}
                       </p>
                       <template v-else>
                         <button type="button" class="btn small correct-trigger" @click="openCorrect(idx)">
